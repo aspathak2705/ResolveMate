@@ -29,6 +29,10 @@ export interface TicketRecord {
   idempotencyKey: string | null;
   confirmationEmailStatus: "sent" | "failed" | "unconfigured" | "pending";
   confirmationEmailId: string | null;
+  investigationPlan: any | null;
+  investigationStatus: "not_started" | "planning" | "in_investigation" | "clarification_needed" | "reassessing" | "escalated_to_supervisor" | "ready_for_action";
+  escalationReason: string | null;
+  escalatedSupervisorId: string | null;
   isConfidential: boolean;
   createdAt: Date;
   updatedAt: Date;
@@ -59,11 +63,50 @@ export interface AuditRecord {
   createdAt: Date;
 }
 
+export interface TaskRecord {
+  id: string;
+  ticketId: string;
+  departmentId: string;
+  assignedEmployeeId: string;
+  title: string;
+  instructions: string;
+  taskType: "physical_inspection" | "carrier_trace" | "warehouse_inventory_audit" | "payment_gateway_trace" | "customer_contact";
+  status: "pending" | "in_progress" | "completed" | "blocked";
+  priority: "low" | "normal" | "high" | "urgent";
+  dependencies: string[];
+  deadlineSlaHours: number;
+  emailNotificationStatus: "sent" | "failed" | "unconfigured" | "pending";
+  emailNotificationId: string | null;
+  dueAt: Date;
+  completedAt: Date | null;
+  createdAt: Date;
+}
+
+export interface InvestigationResponseRecord {
+  id: string;
+  taskId: string;
+  ticketId: string;
+  employeeId: string;
+  responseId: string;
+  findingSummary: string;
+  rootCauseCategory: string;
+  faultAttribution: string;
+  recommendedAction: string | null;
+  requiresFollowup: boolean;
+  nextDepartmentId: string | null;
+  rawFormPayload: Record<string, any>;
+  evidenceAttachments: any[];
+  isInternalOnly: boolean;
+  createdAt: Date;
+}
+
 // In-memory persistent caches for zero-friction local and cloud preview
 let departmentsData: SeedDepartment[] = [...SEED_DEPARTMENTS];
 let employeesData: SeedEmployee[] = generateSeedEmployees();
 let policiesData: SeedPolicy[] = [...SEED_POLICIES];
 let ticketsData: TicketRecord[] = [];
+let tasksData: TaskRecord[] = [];
+let investigationResponsesData: InvestigationResponseRecord[] = [];
 let ticketEventsData: TicketEventRecord[] = [];
 let auditLogsData: AuditRecord[] = [];
 
@@ -88,6 +131,10 @@ const initialTicket1: TicketRecord = {
   idempotencyKey: "seed_key_01",
   confirmationEmailStatus: "sent",
   confirmationEmailId: "resend_seed_01",
+  investigationPlan: null,
+  investigationStatus: "in_investigation",
+  escalationReason: null,
+  escalatedSupervisorId: null,
   isConfidential: false,
   createdAt: new Date(Date.now() - 3600000 * 24),
   updatedAt: new Date(Date.now() - 3600000 * 18),
@@ -148,7 +195,27 @@ const initialEvents1: TicketEventRecord[] = [
   },
 ];
 
+const initialTask1: TaskRecord = {
+  id: "task_01",
+  ticketId: "tkt_init_01",
+  departmentId: "dept_pkq",
+  assignedEmployeeId: "emp_pkq_005",
+  title: "Perform carton seal integrity and drop-impact audit",
+  instructions: "Inspect packaging station logs and seal integrity for Order ORD-2026-7721. Verify if void fill cushioning met ISTA-3A standards.",
+  taskType: "physical_inspection",
+  status: "pending",
+  priority: "high",
+  dependencies: [],
+  deadlineSlaHours: 12,
+  emailNotificationStatus: "sent",
+  emailNotificationId: "resend_task_seed_01",
+  dueAt: new Date(Date.now() + 3600000 * 12),
+  completedAt: null,
+  createdAt: new Date(Date.now() - 3600000 * 18),
+};
+
 ticketsData.push(initialTicket1);
+tasksData.push(initialTask1);
 ticketEventsData.push(...initialEvents1);
 
 export interface EmployeeFilterOptions {
@@ -335,6 +402,10 @@ export const repository = {
       idempotencyKey: input.idempotencyKey || null,
       confirmationEmailStatus: "pending",
       confirmationEmailId: null,
+      investigationPlan: null,
+      investigationStatus: "not_started",
+      escalationReason: null,
+      escalatedSupervisorId: null,
       isConfidential: false,
       createdAt: now,
       updatedAt: now,
@@ -494,5 +565,183 @@ export const repository = {
     }
 
     return { ticket, events, department: dept, authorized: true };
+  },
+
+  // ==========================================
+  // PHASE 3: TASKS & INVESTIGATION RESPONSES
+  // ==========================================
+
+  async createTask(taskData: Omit<TaskRecord, "completedAt" | "createdAt" | "emailNotificationStatus" | "emailNotificationId"> & { emailNotificationStatus?: "sent" | "failed" | "unconfigured" | "pending"; emailNotificationId?: string | null }): Promise<TaskRecord> {
+    const newTask: TaskRecord = {
+      ...taskData,
+      emailNotificationStatus: taskData.emailNotificationStatus || "pending",
+      emailNotificationId: taskData.emailNotificationId || null,
+      completedAt: null,
+      createdAt: new Date(),
+    };
+    tasksData.unshift(newTask);
+
+    // Update ticket state to investigating
+    const ticket = ticketsData.find((t) => t.id === taskData.ticketId);
+    if (ticket) {
+      ticket.status = "investigating";
+      ticket.assignedEmployeeId = taskData.assignedEmployeeId;
+      ticket.updatedAt = new Date();
+    }
+
+    // Add internal ticket event
+    ticketEventsData.push({
+      id: `evt_${Date.now()}_task`,
+      ticketId: taskData.ticketId,
+      eventType: "task_dispatched",
+      actorType: "ai_teammate",
+      actorId: "ai_router",
+      actorName: "ResolveMate AI Teammate",
+      title: `Task Dispatched: ${taskData.title}`,
+      detail: `Assigned task to employee ${taskData.assignedEmployeeId} in department ${taskData.departmentId}. Deadline: ${taskData.deadlineSlaHours}h.`,
+      isCustomerVisible: false, // Internal confidential event
+      metadata: {
+        taskId: taskData.id,
+        departmentId: taskData.departmentId,
+        assignedEmployeeId: taskData.assignedEmployeeId,
+      },
+      createdAt: new Date(),
+    });
+
+    return newTask;
+  },
+
+  async getTasksForTicket(ticketId: string): Promise<TaskRecord[]> {
+    return tasksData.filter((t) => t.ticketId === ticketId);
+  },
+
+  async getAllTasks(): Promise<TaskRecord[]> {
+    return tasksData;
+  },
+
+  async getTaskById(taskId: string): Promise<TaskRecord | null> {
+    return tasksData.find((t) => t.id === taskId) || null;
+  },
+
+  async updateTaskStatus(
+    taskId: string,
+    status: TaskRecord["status"],
+    emailStatus?: TaskRecord["emailNotificationStatus"],
+    emailId?: string | null
+  ): Promise<TaskRecord | null> {
+    const task = tasksData.find((t) => t.id === taskId);
+    if (!task) return null;
+    task.status = status;
+    if (status === "completed") {
+      task.completedAt = new Date();
+    }
+    if (emailStatus) {
+      task.emailNotificationStatus = emailStatus;
+    }
+    if (emailId !== undefined) {
+      task.emailNotificationId = emailId;
+    }
+    return task;
+  },
+
+  async createInvestigationResponse(data: Omit<InvestigationResponseRecord, "id" | "createdAt">): Promise<{ response: InvestigationResponseRecord; isExisting: boolean }> {
+    // Idempotency check via responseId
+    const existing = investigationResponsesData.find((r) => r.responseId === data.responseId);
+    if (existing) {
+      return { response: existing, isExisting: true };
+    }
+
+    const responseRecord: InvestigationResponseRecord = {
+      ...data,
+      id: `inv_resp_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+      createdAt: new Date(),
+    };
+    investigationResponsesData.unshift(responseRecord);
+
+    // Update associated task status to completed
+    const task = tasksData.find((t) => t.id === data.taskId);
+    if (task) {
+      task.status = "completed";
+      task.completedAt = new Date();
+    }
+
+    // Record internal evidence event
+    ticketEventsData.push({
+      id: `evt_${Date.now()}_evidence`,
+      ticketId: data.ticketId,
+      eventType: "evidence_submitted",
+      actorType: "employee",
+      actorId: data.employeeId,
+      actorName: `Employee ${data.employeeId}`,
+      title: "Investigation Findings Recorded",
+      detail: `Root Cause: ${data.rootCauseCategory}. Attribution: ${data.faultAttribution}. Summary: ${data.findingSummary}`,
+      isCustomerVisible: false, // Internal confidential event
+      metadata: {
+        responseId: data.responseId,
+        taskId: data.taskId,
+        faultAttribution: data.faultAttribution,
+      },
+      createdAt: new Date(),
+    });
+
+    // Also add customer-safe milestone to timeline
+    ticketEventsData.push({
+      id: `evt_${Date.now()}_pub_invest`,
+      ticketId: data.ticketId,
+      eventType: "status_changed",
+      actorType: "ai_teammate",
+      actorId: "ai_engine",
+      actorName: "ResolveMate AI Teammate",
+      title: "Departmental Findings Under Review",
+      detail: "Operational specialist has submitted verified evidence. AI engine is reassessing outcome.",
+      isCustomerVisible: true, // Visible to customer
+      metadata: { taskId: data.taskId },
+      createdAt: new Date(Date.now() + 500),
+    });
+
+    return { response: responseRecord, isExisting: false };
+  },
+
+  async getResponsesForTicket(ticketId: string): Promise<InvestigationResponseRecord[]> {
+    return investigationResponsesData.filter((r) => r.ticketId === ticketId);
+  },
+
+  async getAllResponses(): Promise<InvestigationResponseRecord[]> {
+    return investigationResponsesData;
+  },
+
+  async updateTicketInvestigation(
+    ticketId: string,
+    plan: any,
+    status: TicketRecord["investigationStatus"],
+    escalationReason?: string | null,
+    escalatedSupervisorId?: string | null
+  ): Promise<TicketRecord | null> {
+    const ticket = ticketsData.find((t) => t.id === ticketId);
+    if (!ticket) return null;
+
+    ticket.investigationPlan = plan;
+    ticket.investigationStatus = status;
+    if (escalationReason !== undefined) ticket.escalationReason = escalationReason;
+    if (escalatedSupervisorId !== undefined) ticket.escalatedSupervisorId = escalatedSupervisorId;
+    ticket.updatedAt = new Date();
+
+    if (status === "escalated_to_supervisor") {
+      ticketEventsData.push({
+        id: `evt_${Date.now()}_escalate`,
+        ticketId,
+        eventType: "status_changed",
+        actorType: "ai_teammate",
+        actorId: "ai_engine",
+        actorName: "ResolveMate AI Teammate",
+        title: "Escalated for Supervisor Review",
+        detail: `Supervisor review required. Reason: ${escalationReason || "Policy exception threshold reached"}.`,
+        isCustomerVisible: false,
+        metadata: { supervisorId: escalatedSupervisorId, reason: escalationReason },
+        createdAt: new Date(),
+      });
+    }
+
+    return ticket;
   },
 };

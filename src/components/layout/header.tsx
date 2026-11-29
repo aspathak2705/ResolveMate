@@ -33,6 +33,7 @@ export function Header({ initialRole = "administrator" }: HeaderProps) {
     { href: "/", label: "Overview", icon: Home },
     { href: "/intake", label: "File Complaint", icon: Mic, highlight: true },
     { href: "/portal", label: "Customer Portal", icon: Layers },
+    { href: "/investigations", label: "Investigation Hub", icon: Compass, internalOnly: true },
     { href: "/directory", label: "Employee Directory", icon: Users, badge: "224" },
     { href: "/intelligence", label: "Company Intelligence", icon: Compass },
     { href: "/policies", label: "Policies & SLAs", icon: FileText, internalOnly: true },

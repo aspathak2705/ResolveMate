@@ -111,6 +111,10 @@ export const tickets = pgTable(
     idempotencyKey: varchar("idempotency_key", { length: 128 }).unique(),
     confirmationEmailStatus: varchar("confirmation_email_status", { length: 32 }).default("pending"), // 'sent' | 'failed' | 'unconfigured' | 'pending'
     confirmationEmailId: varchar("confirmation_email_id", { length: 128 }),
+    investigationPlan: jsonb("investigation_plan"), // Structured AI resolution plan
+    investigationStatus: varchar("investigation_status", { length: 64 }).default("not_started"), // 'not_started' | 'planning' | 'in_investigation' | 'clarification_needed' | 'reassessing' | 'escalated_to_supervisor' | 'ready_for_action'
+    escalationReason: text("escalation_reason"),
+    escalatedSupervisorId: varchar("escalated_supervisor_id", { length: 128 }),
     isConfidential: boolean("is_confidential").default(false),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at").defaultNow().notNull(),
@@ -136,6 +140,10 @@ export const tasks = pgTable(
     taskType: varchar("task_type", { length: 64 }).notNull(), // 'physical_inspection' | 'carrier_trace' | 'warehouse_inventory_audit' | 'payment_gateway_trace' | 'customer_contact'
     status: varchar("status", { length: 32 }).notNull().default("pending"), // 'pending' | 'in_progress' | 'completed' | 'blocked'
     priority: varchar("priority", { length: 32 }).notNull().default("normal"), // 'low' | 'normal' | 'high' | 'urgent'
+    dependencies: jsonb("dependencies").default([]), // string[] task IDs
+    deadlineSlaHours: integer("deadline_sla_hours").default(24),
+    emailNotificationStatus: varchar("email_notification_status", { length: 32 }).default("pending"), // 'sent' | 'failed' | 'unconfigured' | 'pending'
+    emailNotificationId: varchar("email_notification_id", { length: 128 }),
     dueAt: timestamp("due_at"),
     completedAt: timestamp("completed_at"),
     createdAt: timestamp("created_at").defaultNow().notNull(),
@@ -155,9 +163,14 @@ export const investigationResponses = pgTable(
     taskId: varchar("task_id", { length: 128 }).notNull().references(() => tasks.id),
     ticketId: varchar("ticket_id", { length: 128 }).notNull().references(() => tickets.id),
     employeeId: varchar("employee_id", { length: 128 }).notNull().references(() => employees.id),
+    responseId: varchar("response_id", { length: 128 }).unique(), // Idempotency key from Google Form response ID
     findingSummary: text("finding_summary").notNull(),
     rootCauseCategory: varchar("root_cause_category", { length: 128 }).notNull(),
     faultAttribution: varchar("fault_attribution", { length: 128 }).notNull(), // 'warehouse' | 'carrier' | 'supplier' | 'customer_misunderstanding' | 'no_fault_found'
+    recommendedAction: text("recommended_action"),
+    requiresFollowup: boolean("requires_followup").default(false),
+    nextDepartmentId: varchar("next_department_id", { length: 128 }),
+    rawFormPayload: jsonb("raw_form_payload").default({}),
     evidenceAttachments: jsonb("evidence_attachments").default([]), // { name, url, type, size }[]
     isInternalOnly: boolean("is_internal_only").default(true),
     createdAt: timestamp("created_at").defaultNow().notNull(),
