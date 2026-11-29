@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { repository } from "@/db/repository";
 import { getSession } from "@/lib/session";
 import { sendTicketConfirmationEmail } from "@/lib/email";
+import { checkRateLimit } from "@/lib/rate-limit";
 import { z } from "zod";
 
 const createTicketSchema = z.object({
@@ -19,6 +20,9 @@ const createTicketSchema = z.object({
 
 export async function POST(req: NextRequest) {
   try {
+    const rateLimited = checkRateLimit(req, "tickets_create", 12, 10 * 60 * 1000);
+    if (rateLimited) return rateLimited;
+
     const session = await getSession();
     const body = await req.json();
 

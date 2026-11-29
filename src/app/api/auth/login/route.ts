@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { repository } from "@/db/repository";
 import { setSessionCookie } from "@/lib/session";
+import { checkRateLimit } from "@/lib/rate-limit";
 import { z } from "zod";
 
 const loginSchema = z.object({
@@ -10,6 +11,9 @@ const loginSchema = z.object({
 
 export async function POST(req: NextRequest) {
   try {
+    const rateLimited = checkRateLimit(req, "auth_login", 10, 15 * 60 * 1000);
+    if (rateLimited) return rateLimited;
+
     const body = await req.json();
     const parsed = loginSchema.safeParse(body);
 

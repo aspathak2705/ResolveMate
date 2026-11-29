@@ -112,11 +112,11 @@ export function EmployeeModal({ employee, departments, isCustomerView = false, o
           </div>
         </div>
 
-        {/* Phase 2 Preview Integration */}
+        {/* Investigation Routing Status */}
         <div className="p-3.5 rounded-xl bg-brand-venice/5 border border-brand-venice/20 flex items-center justify-between text-xs">
           <div>
             <p className="font-bold text-brand-venice font-display uppercase tracking-wide">
-              Phase 2 Investigation Routing Ready
+              Investigation Routing Active
             </p>
             <p className="text-[11px] text-brand-deep/70">
               AI investigation tasks will dispatch structured forms to this teammate.

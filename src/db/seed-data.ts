@@ -401,7 +401,7 @@ export function generateSeedEmployees(): SeedEmployee[] {
     "available", "available", "available", "busy", "available", "investigating", "on_leave"
   ];
 
-  DEPT_CONFIGS.forEach((dept) => {
+  DEPT_CONFIGS.forEach((dept, deptIdx) => {
     let deptHeadId: string | null = null;
     let deptManagerId: string | null = null;
     let deptSupervisorId: string | null = null;
@@ -411,10 +411,10 @@ export function generateSeedEmployees(): SeedEmployee[] {
       const empId = `emp_${dept.code.toLowerCase()}_${idNum}`;
       const codeId = `EMP-${dept.code}-${idNum}`;
       
-      const firstName = FIRST_NAMES[(index + dept.roles.length * 3) % FIRST_NAMES.length];
-      const lastName = LAST_NAMES[(index * 7 + dept.roles.length) % LAST_NAMES.length];
+      const firstName = FIRST_NAMES[(index + deptIdx * 5) % FIRST_NAMES.length];
+      const lastName = LAST_NAMES[(index * 7 + deptIdx * 11) % LAST_NAMES.length];
       const fullName = `${firstName} ${lastName}`;
-      const workEmail = `${firstName.toLowerCase()}.${lastName.toLowerCase()}@resolvemate.internal`;
+      const workEmail = `${firstName.toLowerCase()}.${lastName.toLowerCase()}.${dept.code.toLowerCase()}${idNum}@resolvemate.internal`;
 
       let managerId: string | null = null;
       let supervisorId: string | null = null;

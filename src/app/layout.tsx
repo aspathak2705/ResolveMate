@@ -35,7 +35,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className={`${sansFont.variable} ${displayFont.variable} ${serifFont.variable}`}>
-      <body className="min-h-screen bg-brand-cream text-brand-deep antialiased selection:bg-brand-rock/30 selection:text-brand-deep">
+      <body className="min-h-screen overflow-x-hidden bg-brand-cream text-brand-deep antialiased selection:bg-brand-rock/30 selection:text-brand-deep">
         {children}
       </body>
     </html>

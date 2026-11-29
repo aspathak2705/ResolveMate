@@ -331,7 +331,7 @@ export default function InvestigationWorkspacePage() {
             </div>
 
             {/* TAB SELECTOR */}
-            <div className="flex items-center gap-2 border-b border-brand-venice/15 pb-2">
+            <div className="flex flex-wrap items-center gap-2 border-b border-brand-venice/15 pb-3">
               <Button
                 variant={activeTab === "hub" ? "default" : "outline"}
                 size="sm"
@@ -899,7 +899,7 @@ export default function InvestigationWorkspacePage() {
         {/* PROPOSE ACTION MODAL */}
         {proposeModalOpen && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-brand-deep/50 backdrop-blur-xs p-4">
-            <div className="rm-card max-w-md w-full p-6 space-y-4 bg-white shadow-2xl">
+            <div className="rm-card max-w-md w-full max-h-[90vh] overflow-y-auto p-6 space-y-4 bg-white shadow-2xl">
               <div className="flex items-center justify-between pb-2 border-b border-brand-venice/15">
                 <h3 className="font-display text-lg font-bold uppercase text-brand-deep">
                   Propose Remediation Action

@@ -18,6 +18,18 @@ export default function LoginPage() {
   const [password, setPassword] = React.useState("");
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const [needsAdminSetup, setNeedsAdminSetup] = React.useState(false);
+
+  React.useEffect(() => {
+    fetch("/api/admin/bootstrap")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d && d.administratorConfigured === false) {
+          setNeedsAdminSetup(true);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
@@ -125,11 +137,27 @@ export default function LoginPage() {
                 </Button>
               </form>
 
-              <div className="mt-4 p-3 rounded-lg bg-muted/40 border border-border/40 text-[11px] text-muted-foreground space-y-1 flex items-start gap-2">
-                <Info className="h-4 w-4 shrink-0 text-primary mt-0.5" />
-                <p>
-                  Internal staff, supervisor, and administrator accounts are provisioned internally. If you require access, please contact your systems administrator.
-                </p>
+              <div className="mt-4 p-3 rounded-lg bg-muted/40 border border-border/40 text-[11px] text-muted-foreground space-y-1.5">
+                <div className="flex items-start gap-2">
+                  <Info className="h-4 w-4 shrink-0 text-primary mt-0.5" />
+                  <div className="space-y-1">
+                    <p className="font-medium text-foreground">How Enterprise Access Works</p>
+                    <p>
+                      Employee and supervisor accounts are provisioned by your organization&apos;s administrator
+                      and cannot self-register with elevated permissions.
+                    </p>
+                    <p>
+                      The initial administrator account is created once through a secure one-time setup process.
+                    </p>
+                    {needsAdminSetup && (
+                      <p className="pt-1">
+                        <Link href="/setup" className="text-primary font-semibold hover:underline">
+                          First-time organization setup needed? Initialize administrator →
+                        </Link>
+                      </p>
+                    )}
+                  </div>
+                </div>
               </div>
             </CardContent>
 

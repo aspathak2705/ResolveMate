@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { repository } from "@/db/repository";
+import { checkRateLimit } from "@/lib/rate-limit";
 import { z } from "zod";
 import crypto from "crypto";
 
@@ -35,6 +36,9 @@ export async function GET() {
 
 export async function POST(req: NextRequest) {
   try {
+    const rateLimited = checkRateLimit(req, "admin_bootstrap", 5, 15 * 60 * 1000);
+    if (rateLimited) return rateLimited;
+
     const adminExists = await repository.hasAdministratorAccount();
     if (adminExists) {
       return NextResponse.json(

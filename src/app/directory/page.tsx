@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { SeedEmployee, SeedDepartment } from "@/db/seed-data";
-import { Search, Filter, Shield, Users, RefreshCw, ChevronLeft, ChevronRight, CheckCircle2, ShieldAlert } from "lucide-react";
+import { Search, Filter, Shield, Users, RefreshCw, ChevronLeft, ChevronRight, CheckCircle2, ShieldAlert, UserPlus, X } from "lucide-react";
 import { UserRole } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 
@@ -23,9 +23,19 @@ export default function DirectoryPage() {
   const [page, setPage] = React.useState(1);
   const [totalPages, setTotalPages] = React.useState(1);
   const [totalCount, setTotalCount] = React.useState(0);
-  const [currentRole, setCurrentRole] = React.useState<UserRole>("administrator");
+  const [currentRole, setCurrentRole] = React.useState<UserRole>("employee");
   const [isCustomerView, setIsCustomerView] = React.useState(false);
   const [selectedEmployee, setSelectedEmployee] = React.useState<Partial<SeedEmployee> | null>(null);
+
+  // Admin staff provisioning modal state
+  const [provisionOpen, setProvisionOpen] = React.useState(false);
+  const [provEmpId, setProvEmpId] = React.useState("");
+  const [provName, setProvName] = React.useState("");
+  const [provEmail, setProvEmail] = React.useState("");
+  const [provRole, setProvRole] = React.useState<"employee" | "supervisor">("employee");
+  const [provPassword, setProvPassword] = React.useState("");
+  const [provSubmitting, setProvSubmitting] = React.useState(false);
+  const [provMessage, setProvMessage] = React.useState<{ type: "ok" | "err"; text: string } | null>(null);
 
   const fetchDirectory = React.useCallback(async () => {
     setLoading(true);
@@ -82,8 +92,25 @@ export default function DirectoryPage() {
             </p>
           </div>
 
-          {/* Role Status Tag */}
+          {/* Role Status Tag & Admin Provisioning */}
           <div className="flex items-center gap-2">
+            {currentRole === "administrator" && (
+              <Button
+                size="sm"
+                onClick={() => {
+                  setProvMessage(null);
+                  if (employees[0] && !provEmpId) {
+                    setProvEmpId(employees[0].employeeId || employees[0].id || "");
+                    setProvName(employees[0].fullName || "");
+                    setProvEmail(employees[0].workEmail || "");
+                  }
+                  setProvisionOpen(true);
+                }}
+                className="gap-1.5 text-xs font-bold"
+              >
+                <UserPlus className="h-4 w-4" /> Provision Staff Account
+              </Button>
+            )}
             {isCustomerView ? (
               <div className="flex items-center gap-2 rounded-xl bg-amber-50 border border-amber-300 px-3 py-2 text-xs text-amber-950 shadow-xs">
                 <ShieldAlert className="h-4 w-4 text-amber-600 shrink-0" />
@@ -298,6 +325,151 @@ export default function DirectoryPage() {
         isCustomerView={isCustomerView}
         onClose={() => setSelectedEmployee(null)}
       />
+
+      {/* Administrator Staff Provisioning Modal */}
+      {provisionOpen && currentRole === "administrator" && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-brand-deep/50 backdrop-blur-xs p-4">
+          <div className="rm-card max-w-md w-full max-h-[90vh] overflow-y-auto p-6 space-y-4 bg-white shadow-2xl">
+            <div className="flex items-center justify-between pb-2 border-b border-brand-venice/15">
+              <h3 className="font-display text-lg font-bold uppercase text-brand-deep">
+                Provision Staff Account
+              </h3>
+              <button
+                onClick={() => setProvisionOpen(false)}
+                className="text-brand-deep/50 hover:text-brand-deep"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setProvSubmitting(true);
+                setProvMessage(null);
+                try {
+                  const res = await fetch("/api/admin/provision-user", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                      employeeId: provEmpId,
+                      name: provName,
+                      email: provEmail,
+                      role: provRole,
+                      tempPassword: provPassword,
+                    }),
+                  });
+                  const data = await res.json();
+                  if (!res.ok) {
+                    setProvMessage({ type: "err", text: data.message || data.error || "Provisioning failed" });
+                  } else {
+                    setProvMessage({ type: "ok", text: data.message });
+                    setProvPassword("");
+                  }
+                } catch (err: any) {
+                  setProvMessage({ type: "err", text: err.message });
+                } finally {
+                  setProvSubmitting(false);
+                }
+              }}
+              className="space-y-3 text-xs"
+            >
+              {provMessage && (
+                <div
+                  className={`p-2.5 rounded border ${
+                    provMessage.type === "ok"
+                      ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+                      : "bg-red-50 border-red-200 text-red-800"
+                  }`}
+                >
+                  {provMessage.text}
+                </div>
+              )}
+
+              <div>
+                <label className="block font-bold uppercase text-[10px] mb-1">
+                  Select Directory Employee
+                </label>
+                <select
+                  value={provEmpId}
+                  onChange={(e) => {
+                    const id = e.target.value;
+                    setProvEmpId(id);
+                    const match = employees.find((emp) => (emp.employeeId || emp.id) === id);
+                    if (match) {
+                      setProvName(match.fullName || "");
+                      setProvEmail(match.workEmail || "");
+                    }
+                  }}
+                  className="w-full rounded-lg border border-brand-cream-border bg-white p-2 text-xs"
+                >
+                  {employees.map((emp) => (
+                    <option key={emp.id} value={emp.employeeId || emp.id}>
+                      {emp.fullName} ({emp.employeeId}) — {emp.designation}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block font-bold uppercase text-[10px] mb-1">Full Name</label>
+                <Input
+                  value={provName}
+                  onChange={(e) => setProvName(e.target.value)}
+                  required
+                  className="h-8 text-xs"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold uppercase text-[10px] mb-1">Work Email</label>
+                <Input
+                  type="email"
+                  value={provEmail}
+                  onChange={(e) => setProvEmail(e.target.value)}
+                  required
+                  className="h-8 text-xs"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold uppercase text-[10px] mb-1">Assigned Role</label>
+                <select
+                  value={provRole}
+                  onChange={(e) => setProvRole(e.target.value as "employee" | "supervisor")}
+                  className="w-full rounded-lg border border-brand-cream-border bg-white p-2 text-xs"
+                >
+                  <option value="employee">Employee</option>
+                  <option value="supervisor">Supervisor</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block font-bold uppercase text-[10px] mb-1">
+                  Temporary Password (min 8 chars)
+                </label>
+                <Input
+                  type="password"
+                  value={provPassword}
+                  onChange={(e) => setProvPassword(e.target.value)}
+                  required
+                  minLength={8}
+                  className="h-8 text-xs"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <Button type="button" variant="outline" size="sm" onClick={() => setProvisionOpen(false)}>
+                  Close
+                </Button>
+                <Button type="submit" size="sm" disabled={provSubmitting}>
+                  {provSubmitting ? "Provisioning..." : "Create Staff Account"}
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       <Footer />
     </div>

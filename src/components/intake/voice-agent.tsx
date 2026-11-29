@@ -49,8 +49,8 @@ interface VoiceAgentProps {
 export function VoiceAgent({
   onConfirmedSubmit,
   onSwitchToWritten,
-  defaultCustomerName = "Sarah Jenkins",
-  defaultCustomerEmail = "sarah.jenkins@acmecorp.com",
+  defaultCustomerName = "",
+  defaultCustomerEmail = "",
 }: VoiceAgentProps) {
   // Voice states: 'idle' | 'requesting_permission' | 'connecting' | 'listening' | 'speaking' | 'processing' | 'reviewing' | 'error' | 'unconfigured'
   const [voiceState, setVoiceState] = React.useState<
@@ -71,7 +71,8 @@ export function VoiceAgent({
         const res = await fetch("/api/voice/session");
         const data = await res.json();
         setSessionConfig(data);
-        if (!data.configured) {
+        if (!res.ok || !data.configured || !data.signedUrl) {
+          setErrorMessage(data.error || data.message || "Voice intake unavailable.");
           setVoiceState("unconfigured");
         }
       } catch (err) {

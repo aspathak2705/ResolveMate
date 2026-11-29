@@ -28,10 +28,13 @@ export async function GET() {
 
     if (!response.ok) {
       const errorText = await response.text();
+      const isMissingPerm = errorText.includes("missing_permissions") || errorText.includes("convai_write");
       return NextResponse.json(
         {
-          configured: true,
-          error: "ElevenLabs API returned error when generating signed session URL",
+          configured: false,
+          error: isMissingPerm
+            ? "ElevenLabs API key is missing the 'convai_write' permission required for signed voice sessions."
+            : "ElevenLabs API returned error when generating signed session URL",
           details: errorText,
           status: response.status,
         },

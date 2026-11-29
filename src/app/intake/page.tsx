@@ -61,7 +61,7 @@ export default function IntakePage() {
         <div className="text-center max-w-3xl mx-auto mb-10 space-y-3">
           <div className="inline-flex items-center gap-2 rounded-full border border-brand-venice/25 bg-white/80 px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-brand-venice shadow-xs">
             <Sparkles className="h-3.5 w-3.5 text-brand-rock-dark" />
-            <span>Phase 2 Customer Intake Engine</span>
+            <span>Complaint Resolution Intake</span>
           </div>
 
           <h1 className="font-display text-4xl sm:text-5xl font-extrabold uppercase tracking-tight text-brand-deep">

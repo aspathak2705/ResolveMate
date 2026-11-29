@@ -107,9 +107,10 @@ export async function resolveTicketWithVerification(
   // 3. Outbound customer communication via Resend
   let emailDelivery: ResolveTicketResult["emailDelivery"] = undefined;
   if (input.notifyCustomer !== false && ticket.customerEmail) {
-    const trackingUrl = `${process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"}/portal/${
-      ticket.ticketNumber
-    }`;
+    const baseUrl =
+      process.env.NEXT_PUBLIC_APP_URL?.trim() ||
+      (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:3000");
+    const trackingUrl = `${baseUrl}/portal/${ticket.ticketNumber}`;
     const emailResult = await sendCustomerResolutionEmail({
       ticketNumber: ticket.ticketNumber,
       customerName: ticket.customerName,

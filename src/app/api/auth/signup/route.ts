@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { repository } from "@/db/repository";
 import { setSessionCookie } from "@/lib/session";
+import { checkRateLimit } from "@/lib/rate-limit";
 import { z } from "zod";
 
 const signupSchema = z
@@ -17,6 +18,9 @@ const signupSchema = z
 
 export async function POST(req: NextRequest) {
   try {
+    const rateLimited = checkRateLimit(req, "auth_signup", 5, 15 * 60 * 1000);
+    if (rateLimited) return rateLimited;
+
     const body = await req.json();
     const parsed = signupSchema.safeParse(body);
 
