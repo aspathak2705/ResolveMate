@@ -1,0 +1,124 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* Warm Cream Base */
+    --background: 41 55% 91%; /* #F5EEDD */
+    --foreground: 204 65% 12%; /* Deep Blue #0B2535 */
+
+    /* Cards & Surfaces */
+    --card: 0 0% 100%;
+    --card-foreground: 204 65% 12%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 204 65% 12%;
+
+    /* Venice Blue: Primary Actions */
+    --primary: 200 70% 28%; /* #16587B */
+    --primary-foreground: 41 60% 96%;
+
+    /* Rock Blue: Secondary Accents */
+    --secondary: 202 44% 66%; /* #84B3CE */
+    --secondary-foreground: 204 65% 12%;
+
+    /* Muted and Neutral Accents */
+    --muted: 41 30% 86%;
+    --muted-foreground: 204 35% 32%;
+
+    --accent: 202 44% 66%;
+    --accent-foreground: 204 65% 12%;
+
+    --destructive: 0 74% 42%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 41 32% 80%;
+    --input: 41 28% 82%;
+    --ring: 200 70% 28%;
+
+    --radius: 0.625rem;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    background-color: #F5EEDD;
+    color: #0B2535;
+  }
+}
+
+/* Typography Utility Classes */
+.font-display-condensed {
+  font-family: var(--font-display), 'Barlow Condensed', 'Oswald', Impact, sans-serif;
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
+}
+
+.font-editorial-serif {
+  font-family: var(--font-serif), 'Playfair Display', 'Merino', Georgia, serif;
+  font-style: italic;
+}
+
+/* Card Styling Utilities */
+.rm-card {
+  background-color: #FFFFFF;
+  border: 1px solid rgba(22, 88, 123, 0.12);
+  border-radius: 0.75rem;
+  box-shadow: 0 2px 8px -2px rgba(11, 37, 53, 0.06), 0 1px 3px -1px rgba(11, 37, 53, 0.04);
+  transition: all 0.2s ease-in-out;
+}
+
+.rm-card-cream {
+  background-color: #FAF6EE;
+  border: 1px solid rgba(22, 88, 123, 0.15);
+  border-radius: 0.75rem;
+}
+
+.rm-card-hover:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 25px -5px rgba(11, 37, 53, 0.1), 0 8px 10px -6px rgba(11, 37, 53, 0.05);
+  border-color: rgba(22, 88, 123, 0.3);
+}
+
+/* Buttons */
+.rm-btn-primary {
+  background-color: #16587B;
+  color: #FFFFFF;
+  font-weight: 600;
+  border-radius: 0.5rem;
+  padding: 0.5rem 1rem;
+  transition: all 0.15s ease;
+}
+.rm-btn-primary:hover {
+  background-color: #0F3D55;
+}
+
+.rm-btn-secondary {
+  background-color: #84B3CE;
+  color: #0B2535;
+  font-weight: 600;
+  border-radius: 0.5rem;
+  padding: 0.5rem 1rem;
+  transition: all 0.15s ease;
+}
+.rm-btn-secondary:hover {
+  background-color: #6DA0BD;
+}
+
+/* Badge helpers */
+.rm-badge-venice {
+  background-color: rgba(22, 88, 123, 0.12);
+  color: #16587B;
+  border: 1px solid rgba(22, 88, 123, 0.25);
+}
+
+.rm-badge-rock {
+  background-color: rgba(132, 179, 206, 0.2);
+  color: #0B2535;
+  border: 1px solid rgba(132, 179, 206, 0.5);
+}
