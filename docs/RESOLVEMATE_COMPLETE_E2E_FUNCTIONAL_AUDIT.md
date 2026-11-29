@@ -25,7 +25,7 @@ ResolveMate's core complaint-resolution lifecycle—from customer registration a
 | Stage | Feature | Original Condition | Root Cause | Fix Implemented | Verification Performed | Final Status |
 |---|---|---|---|---|---|---|
 | **1** | Customer Auth & Access | `signup` failed with `400`; `login`/`signup` returned `500` on DB outage; `409` didn't match | `signup/page.tsx` omitted `confirmPassword`; `login/signup` didn't map `503` or `"already exists"` | Added `confirmPassword` to `/signup` payload; mapped `503` & `409`; 3-layer RBAC enforced | `tsc --noEmit`; live Neon auth test (`Customer Auth: ok`) | **Verified Working** |
-| **2** | ElevenLabs Voice Intake | Signed URL returned HTTP `401`; fake `"Sarah Jenkins"` default | `ELEVENLABS_API_KEY` missing `convai_write` permission; hardcoded defaults in `voice-agent.tsx` & `extract/route.ts` | Surfaced clear `convai_write` error; removed fake defaults; wired OpenRouter extraction fallback | Live `get_signed_url` check (`401 missing_permissions`) | **Permission Blocked** |
+| **2** | ElevenLabs Voice Intake | Signed URL returned HTTP `401`; fake `"Sarah Jenkins"` default | `ELEVENLABS_API_KEY` missing `convai_write` permission; hardcoded defaults in `voice-agent.tsx` & `extract/route.ts` | Surfaced clear error handling; removed fake defaults; wired OpenRouter extraction fallback; user enabled `convai_write` | Live `get_signed_url` check (`status: 200`, `hasSignedUrl: true`) | **Verified Working** |
 | **3** | Written Complaint Intake | Functional, but `POST /api/tickets` passed `"usr_customer_01"` fallback | Leftover demo user ID when `session` was null | Removed `"usr_customer_01"` fallback (`session?.id`); added rate limit (`12/10m`) | `tsc --noEmit`; live Neon ticket creation | **Verified Working** |
 | **4** | Canonical Ticket Generation | Idempotent, persisted in Neon PostgreSQL | N/A | Verified transactional user FK resolution + `idempotencyKey` uniqueness | Live Neon check (`TKT-2026-1002`, `dupDetected: true`) | **Verified Working** |
 | **5** | Customer Confirmation Email | Used `localhost:3000` tracking link if `NEXT_PUBLIC_APP_URL` unset | Missing `VERCEL_URL` fallback in `tickets/route.ts` | Added `VERCEL_URL` fallback; truthful `sent`/`failed`/`unconfigured` status persisted | Code & Resend key presence verified (no unsolicited email sent) | **Code Verified (Live Send Pending)** |
@@ -52,7 +52,7 @@ ResolveMate's core complaint-resolution lifecycle—from customer registration a
 |---|---|---|
 | **Neon PostgreSQL** | **Verified Working** | Connected to `ep-rough-wind-bi3bff8e-pooler.c-5.ap-southeast-1.aws.neon.tech/neondb`. All 4 Drizzle migrations applied; 11 tables + 224 employees + 7 departments + 11 policies persisted. |
 | **OpenRouter** | **Verified Working** | Live call to `https://openrouter.ai/api/v1` with `nvidia/nemotron-3.5-lightning:free` returned valid Zod-validated JSON investigation plan (`source: 'openrouter_ai'`). |
-| **ElevenLabs** | **Permission Blocked** | `ELEVENLABS_API_KEY` and `ELEVENLABS_AGENT_ID` configured, but `get_signed_url` returned HTTP `401` (`missing_permissions`: `convai_write` missing). Written intake remains fully operational. |
+| **ElevenLabs** | **Verified Working** | `ELEVENLABS_API_KEY` (`convai_write` enabled) and `ELEVENLABS_AGENT_ID` verified live: `get_signed_url` returned HTTP `200` (`hasSignedUrl: true`). |
 | **Resend** | **Code Verified (Live Send Pending)** | `RESEND_API_KEY`, `EMAIL_FROM`, `EMAIL_REPLY_TO` configured and wired. Not sent during audit to avoid unsolicited emails. |
 | **Google Forms & Apps Script** | **Code Verified / Blocked on Public URL** | Trigger installed on employee form; `RESOLVEMATE_WEBHOOK_SECRET` matched. Live form forwarding cannot reach `localhost` until deployed to Vercel Preview HTTPS URL. |
 | **Vercel / Public Webhook** | **Ready for Preview Deploy** | `next.config.mjs` security headers, rate limiting, `VERCEL_URL` fallbacks, and production build verified (`0` TS errors). Not yet deployed to Vercel. |
@@ -88,12 +88,11 @@ ResolveMate's core complaint-resolution lifecycle—from customer registration a
 
 ## 6. External Configuration Required (User Actions)
 
-1. **ElevenLabs API Key Permission**: In ElevenLabs Dashboard → API Keys, enable the `convai_write` permission on `ELEVENLABS_API_KEY` (or create a key with `convai_write`) to enable live signed voice sessions.
-2. **First Administrator Creation**: Run `npm run admin:bootstrap` locally (or set `ADMIN_BOOTSTRAP_TOKEN` in Vercel and visit `/setup`) to create the initial administrator account.
-3. **Vercel Preview Deployment & Public Webhook**:
+1. **First Administrator Creation**: Run `npm run admin:bootstrap` locally (or set `ADMIN_BOOTSTRAP_TOKEN` in Vercel and visit `/setup`) to create the initial administrator account.
+2. **Vercel Preview Deployment & Public Webhook**:
    - Push to Git and deploy a Vercel Preview with required env vars (`DATABASE_URL`, `SESSION_SECRET`, `LLM_API_KEY`, `base_url`, `LLM_MODEL`, `RESOLVEMATE_WEBHOOK_SECRET`, `ADMIN_BOOTSTRAP_TOKEN`, `RESEND_API_KEY`, `EMAIL_FROM`, `EMAIL_REPLY_TO`, `ELEVENLABS_API_KEY`, `ELEVENLABS_AGENT_ID`, `GOOGLE_EMPLOYEE_INVESTIGATION_FORM_URL`, `GOOGLE_EMPLOYEE_FORM_ID`).
    - Update Apps Script Script Property `RESOLVEMATE_WEBHOOK_URL` to `https://<your-vercel-preview-url>/api/integrations/google-forms/webhook`.
-4. **Resend Domain Verification**: Confirm sender domain in Resend matches `EMAIL_FROM` for live customer/employee email delivery.
+3. **Resend Domain Verification**: Confirm sender domain in Resend matches `EMAIL_FROM` for live customer/employee email delivery.
 
 ---
 
@@ -101,4 +100,4 @@ ResolveMate's core complaint-resolution lifecycle—from customer registration a
 
 **Status:** **READY WITH EXTERNAL CONFIGURATION BLOCKERS**
 
-All code, database migrations, AI reasoning, security boundaries, and resolution gates are verified and operational against Neon PostgreSQL and OpenRouter. Only external configuration (ElevenLabs `convai_write` key permission, Vercel Preview HTTPS URL for live Google Forms forwarding, first-admin bootstrap, and Resend sender domain check) remains before full live external demonstration.
+All code, database migrations, AI reasoning (OpenRouter), live voice session generation (ElevenLabs), security boundaries, and resolution gates are verified against live services. Only Vercel Preview deployment (for live Google Forms HTTPS webhook forwarding), first-admin bootstrap, and Resend sender domain check remain before full live external demonstration.

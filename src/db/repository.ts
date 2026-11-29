@@ -1737,14 +1737,21 @@ export const repository = {
   }): Promise<ApprovalRecord> {
     try {
       const newId = `appr_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
+      const validReqEmp = input.requestedByEmployeeId
+        ? await this.getEmployeeById(input.requestedByEmployeeId)
+        : null;
+      const validSupEmp = input.supervisorId
+        ? await this.getEmployeeById(input.supervisorId)
+        : await this.getEmployeeById("emp_pkq_001");
+
       const [inserted] = await db
         .insert(approvals)
         .values({
           id: newId,
           ticketId: input.ticketId,
           actionId: input.actionId,
-          requestedByEmployeeId: input.requestedByEmployeeId || null,
-          supervisorId: input.supervisorId || "emp_pkq_001",
+          requestedByEmployeeId: validReqEmp?.id || null,
+          supervisorId: validSupEmp?.id || null,
           status: "pending",
           reason: input.reason,
         })
