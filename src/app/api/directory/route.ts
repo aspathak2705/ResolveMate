@@ -6,7 +6,13 @@ import { UserRole } from "@/lib/permissions";
 export async function GET(req: NextRequest) {
   try {
     const session = await getSession();
-    const currentRole: UserRole = session?.role || "administrator"; // Default to admin for initial preview if no cookie yet
+    if (!session) {
+      return NextResponse.json(
+        { error: "Unauthorized", message: "Authentication required to access enterprise directory." },
+        { status: 401 }
+      );
+    }
+    const currentRole: UserRole = session.role;
 
     const { searchParams } = new URL(req.url);
     const search = searchParams.get("search") || "";

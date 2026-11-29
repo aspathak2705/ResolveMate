@@ -1,6 +1,7 @@
 import { z } from "zod";
-import { TicketRecord, repository } from "@/db/repository";
-import { SEED_POLICIES, SEED_DEPARTMENTS } from "@/db/seed-data";
+import { TicketRecord } from "@/db/repository";
+import { SEED_POLICIES } from "@/db/seed-data";
+import { callOpenRouterJSON, getOpenRouterConfig } from "./openrouter";
 
 export const aiInvestigationTaskSchema = z.object({
   id: z.string().optional(),
@@ -41,61 +42,60 @@ export const aiInvestigationPlanSchema = z.object({
       reason: z.string(),
     })
   ),
-  tasks: z.array(aiInvestigationTaskSchema),
+  tasks: z.array(aiInvestigationTaskSchema).min(1),
   conditionsRequiringSupervisorReview: z.array(z.string()),
   proposedNextStep: z.string(),
   confidenceScore: z.number().min(0).max(100),
+  generationSource: z
+    .enum(["openrouter_ai", "rule_based_fallback", "provider_unavailable"])
+    .default("openrouter_ai"),
+  aiModel: z.string().optional(),
+  fallbackReason: z.string().optional(),
 });
 
 export type AIInvestigationPlan = z.infer<typeof aiInvestigationPlanSchema>;
 export type AIInvestigationTask = z.infer<typeof aiInvestigationTaskSchema>;
 
+const openRouterPlanOutputSchema = aiInvestigationPlanSchema.omit({
+  generationSource: true,
+  aiModel: true,
+  fallbackReason: true,
+});
+
 /**
- * Generate structured investigation plan for a canonical ticket
+ * Generate structured investigation plan for a canonical ticket using OpenRouter.
+ * Falls back transparently to degraded rule-based synthesis if provider is unavailable or errors.
  */
 export async function generateInvestigationPlan(
   ticket: TicketRecord
 ): Promise<AIInvestigationPlan> {
-  const apiKey = process.env.LLM_API_KEY?.trim();
-  const modelName = process.env.LLM_MODEL || "gemini-1.5-pro";
+  const cfg = getOpenRouterConfig();
 
   // Match relevant company policy based on category
   const relevantPolicy =
-    SEED_POLICIES.find((p) => p.category.includes(ticket.category.toLowerCase().replace(" ", "_"))) ||
+    SEED_POLICIES.find((p) =>
+      p.category.includes(ticket.category.toLowerCase().replace(/\s+/g, "_"))
+    ) ||
     SEED_POLICIES.find((p) => p.departmentId === ticket.assignedDepartmentId) ||
     SEED_POLICIES[0];
 
-  // Try live LLM call if API key is present
-  if (apiKey) {
-    try {
-      const plan = await callLLMForPlan(ticket, relevantPolicy, apiKey, modelName);
-      if (plan) {
-        return aiInvestigationPlanSchema.parse(plan);
-      }
-    } catch (err) {
-      console.warn("LLM API call failed or timed out, using deterministic investigation synthesizer:", err);
-    }
+  if (!cfg.configured) {
+    return {
+      ...buildSynthesizedPlan(ticket, relevantPolicy),
+      generationSource: "provider_unavailable",
+      fallbackReason: "OpenRouter API key, base_url, or model is not configured.",
+    };
   }
 
-  // Deterministic rule-based investigation synthesis (guarantees schema conformance)
-  return buildSynthesizedPlan(ticket, relevantPolicy);
-}
+  const systemPrompt =
+    "You are ResolveMate AI Resolution Teammate. Output strictly valid JSON matching the requested schema with no markdown commentary. Never fabricate evidence, completed outcomes, or fake responses.";
 
-/**
- * Live LLM call using Google Gemini API or compatible endpoint
- */
-async function callLLMForPlan(
-  ticket: TicketRecord,
-  policy: typeof SEED_POLICIES[0],
-  apiKey: string,
-  model: string
-): Promise<AIInvestigationPlan | null> {
-  const prompt = `You are ResolveMate AI Resolution Teammate.
-Analyze this canonical customer complaint and generate a structured JSON investigation plan.
-DO NOT fabricate evidence, completed outcomes, or fake responses.
+  const userPrompt = `Analyze this canonical customer complaint and generate a structured JSON investigation plan.
 
 CANONICAL TICKET:
-- Ticket: ${ticket.ticketNumber} (${ticket.title})
+- Ticket ID: ${ticket.id}
+- Ticket Number: ${ticket.ticketNumber}
+- Title: ${ticket.title}
 - Category: ${ticket.category}
 - Priority: ${ticket.priority}
 - Order Reference: ${ticket.orderNumber}
@@ -103,20 +103,20 @@ CANONICAL TICKET:
 - Customer Desired Resolution: ${ticket.desiredResolution || "Not specified"}
 
 MATCHED POLICY:
-- Code: ${policy.code} - ${policy.title}
-- Max Refund Limit: $${policy.maxRefundAmount}
-- Requires Supervisor: ${policy.requiresSupervisorApproval}
+- Code: ${relevantPolicy.code} - ${relevantPolicy.title}
+- Max Refund Limit: $${relevantPolicy.maxRefundAmount}
+- Requires Supervisor: ${relevantPolicy.requiresSupervisorApproval}
 
-AVAILABLE DEPARTMENTS:
-1. Packing & Quality (dept_pkq): carton integrity, packaging drop-tests, batch quality quarantine.
-2. Shipping & Logistics (dept_shl): carrier lost-in-transit, telematics, GPS delivery coordinates.
-3. Customer Service (dept_csm): frontline escalations, VIP appeasement credits.
-4. Inventory & Warehouse (dept_inw): cycle count audits, missing item bin verification.
-5. Finance & Payments (dept_fnp): duplicate charge reconciliation, bank chargeback defense.
-6. Sales & Order Management (dept_som): replacement dispatch, SKU swaps, cancelation windows.
-7. Marketing & Customer Experience (dept_mcx): loyalty points restoration, CSAT gift recovery.
+AVAILABLE DEPARTMENTS (use exact departmentId values):
+1. "dept_pkq" - Packing & Quality: carton integrity, packaging drop-tests, batch quality quarantine.
+2. "dept_shl" - Shipping & Logistics: carrier lost-in-transit, telematics, GPS delivery coordinates.
+3. "dept_csm" - Customer Service: frontline escalations, VIP appeasement credits.
+4. "dept_inw" - Inventory & Warehouse: cycle count audits, missing item bin verification.
+5. "dept_fnp" - Finance & Payments: duplicate charge reconciliation, billing verification.
+6. "dept_som" - Sales & Order Management: replacement dispatch, SKU swaps, cancellation windows.
+7. "dept_mcx" - Marketing & Customer Experience: loyalty points restoration, CSAT recovery.
 
-Return strictly a valid JSON object matching this schema:
+Return strictly a valid JSON object matching this exact structure:
 {
   "ticketId": "${ticket.id}",
   "ticketNumber": "${ticket.ticketNumber}",
@@ -125,53 +125,67 @@ Return strictly a valid JSON object matching this schema:
   "unknownInformation": ["Unknown 1", "Unknown 2"],
   "likelyInvestigationAreas": ["Area 1", "Area 2"],
   "relevantPolicy": {
-    "code": "${policy.code}",
-    "title": "${policy.title}",
-    "maxRefundAmount": ${policy.maxRefundAmount},
-    "requiresSupervisorApproval": ${policy.requiresSupervisorApproval}
+    "code": "${relevantPolicy.code}",
+    "title": "${relevantPolicy.title}",
+    "maxRefundAmount": ${relevantPolicy.maxRefundAmount},
+    "requiresSupervisorApproval": ${relevantPolicy.requiresSupervisorApproval}
   },
   "recommendedDepartments": [
-    { "departmentId": "dept_id", "departmentName": "Name", "reason": "Reason" }
+    { "departmentId": "dept_pkq", "departmentName": "Packing & Quality", "reason": "Reason" }
   ],
   "tasks": [
     {
       "title": "Task title",
-      "departmentId": "dept_id",
-      "taskType": "physical_inspection" | "carrier_trace" | "warehouse_inventory_audit" | "payment_gateway_trace" | "customer_contact",
+      "departmentId": "dept_pkq",
+      "taskType": "physical_inspection",
       "instructions": "Specific task instructions for employee",
       "requiredEvidence": ["Evidence 1", "Evidence 2"],
       "suggestedRole": "Role title",
-      "priority": "low" | "normal" | "high" | "urgent",
+      "priority": "high",
       "deadlineHours": 12,
       "dependencies": []
     }
   ],
   "conditionsRequiringSupervisorReview": ["Condition 1", "Condition 2"],
   "proposedNextStep": "Dispatch initial investigation task to designated department",
-  "confidenceScore": 90
-}`;
+  "confidenceScore": 85
+}
+Note: taskType MUST be one of: "physical_inspection", "carrier_trace", "warehouse_inventory_audit", "payment_gateway_trace", "customer_contact". priority MUST be one of: "low", "normal", "high", "urgent".`;
 
-  const response = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: { responseMimeType: "application/json", temperature: 0.2 },
-      }),
-    }
-  );
+  const result = await callOpenRouterJSON({
+    systemPrompt,
+    userPrompt,
+    schema: openRouterPlanOutputSchema,
+    temperature: 0.2,
+    timeoutMs: 45000,
+  });
 
-  if (!response.ok) {
-    throw new Error(`Gemini API error: ${response.status} ${response.statusText}`);
+  if (result.ok) {
+    return {
+      ...result.data,
+      ticketId: ticket.id,
+      ticketNumber: ticket.ticketNumber,
+      tasks: result.data.tasks.map((t) => ({
+        ...t,
+        priority: t.priority ?? "normal",
+        deadlineHours: t.deadlineHours ?? 24,
+        dependencies: t.dependencies ?? [],
+      })),
+      generationSource: "openrouter_ai",
+      aiModel: result.model,
+    };
   }
 
-  const result = await response.json();
-  const text = result?.candidates?.[0]?.content?.parts?.[0]?.text;
-  if (!text) return null;
+  console.warn(
+    `OpenRouter investigation plan failed (${result.errorType}): ${result.message}. Using explicit rule-based fallback.`
+  );
 
-  return JSON.parse(text) as AIInvestigationPlan;
+  return {
+    ...buildSynthesizedPlan(ticket, relevantPolicy),
+    generationSource: "rule_based_fallback",
+    aiModel: result.model,
+    fallbackReason: `${result.errorType}: ${result.message}`,
+  };
 }
 
 /**
@@ -215,9 +229,9 @@ function buildSynthesizedPlan(
     primaryDeptId = "dept_fnp";
     primaryDeptName = "Finance & Payments";
     taskType = "payment_gateway_trace";
-    taskTitle = "Reconcile Stripe/PayPal authorization hold vs capture transactions";
-    taskInstructions = `Audit gateway transaction IDs for customer ${ticket.customerEmail}. Identify duplicate authorizations or currency conversion errors.`;
-    requiredEvidence = ["Payment gateway transaction ledger", "Bank interchange trace code"];
+    taskTitle = "Reconcile billing authorization hold vs capture transactions";
+    taskInstructions = `Audit billing ledger and transaction IDs for customer ${ticket.customerEmail}. Identify duplicate authorizations or currency conversion errors.`;
+    requiredEvidence = ["Billing ledger extract", "Transaction reconciliation reference"];
     suggestedRole = "Disputes & Payment Gateway Manager";
   }
 
@@ -279,5 +293,6 @@ function buildSynthesizedPlan(
     ],
     proposedNextStep: `Dispatch canonical task to ${primaryDeptName} via contextual employee email with Google Forms response link.`,
     confidenceScore: 92,
+    generationSource: "rule_based_fallback",
   };
 }

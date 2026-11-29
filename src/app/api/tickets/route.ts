@@ -111,9 +111,15 @@ export async function POST(req: NextRequest) {
 export async function GET(req: NextRequest) {
   try {
     const session = await getSession();
-    const currentRole = session?.role || "customer";
-    const userEmail = session?.email || "sarah.jenkins@acmecorp.com";
-    const userId = session?.id || "usr_customer_01";
+    if (!session) {
+      return NextResponse.json(
+        { error: "Unauthorized", message: "Authentication required to view tickets." },
+        { status: 401 }
+      );
+    }
+    const currentRole = session.role;
+    const userEmail = session.email;
+    const userId = session.id;
 
     const tickets = await repository.getTickets(currentRole, userEmail, userId);
 

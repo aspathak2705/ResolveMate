@@ -6,7 +6,13 @@ import { hasPermission } from "@/lib/permissions";
 export async function GET(req: NextRequest) {
   try {
     const session = await getSession();
-    const currentRole = session?.role || "administrator";
+    if (!session) {
+      return NextResponse.json(
+        { error: "Unauthorized", message: "Authentication required to view operating policies." },
+        { status: 401 }
+      );
+    }
+    const currentRole = session.role;
 
     // Server-side permission check:
     if (!hasPermission(currentRole, "POLICIES_VIEW")) {

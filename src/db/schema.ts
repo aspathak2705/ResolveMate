@@ -116,6 +116,9 @@ export const tickets = pgTable(
     escalationReason: text("escalation_reason"),
     escalatedSupervisorId: varchar("escalated_supervisor_id", { length: 128 }),
     isConfidential: boolean("is_confidential").default(false),
+    resolutionStatus: varchar("resolution_status", { length: 64 }).default("unresolved"), // 'unresolved' | 'action_pending' | 'action_approved' | 'action_executed' | 'verifying' | 'verified' | 'resolved'
+    resolutionOutcome: text("resolution_outcome"),
+    resolvedAt: timestamp("resolved_at"),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at").defaultNow().notNull(),
   },
@@ -191,9 +194,16 @@ export const actions = pgTable(
     description: text("description").notNull(),
     amount: integer("amount").default(0),
     currency: varchar("currency", { length: 10 }).default("USD"),
-    status: varchar("status", { length: 32 }).default("proposed"), // 'proposed' | 'pending_approval' | 'approved' | 'executed' | 'failed' | 'rejected'
+    status: varchar("status", { length: 32 }).default("proposed"), // 'proposed' | 'pending_approval' | 'approved' | 'executed' | 'failed' | 'rejected' | 'cancelled'
+    idempotencyKey: varchar("idempotency_key", { length: 128 }).unique(),
+    verificationStatus: varchar("verification_status", { length: 32 }).default("unverified"), // 'unverified' | 'verifying' | 'verified' | 'failed'
+    verificationDetails: jsonb("verification_details").default({}),
+    providerReference: varchar("provider_reference", { length: 128 }),
+    executedBy: varchar("executed_by", { length: 128 }),
     executionPayload: jsonb("execution_payload").default({}),
     executedAt: timestamp("executed_at"),
+    cancelledAt: timestamp("cancelled_at"),
+    cancelledBy: varchar("cancelled_by", { length: 128 }),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   (table) => ({

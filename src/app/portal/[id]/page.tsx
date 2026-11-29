@@ -35,6 +35,9 @@ interface TicketDetailData {
     category: string;
     priority: "low" | "medium" | "high" | "urgent";
     status: string;
+    resolutionStatus?: string | null;
+    resolutionOutcome?: string | null;
+    resolvedAt?: string | null;
     assignedDepartmentId: string | null;
     desiredResolution: string | null;
     confirmationEmailStatus: "sent" | "failed" | "unconfigured" | "pending";
@@ -42,6 +45,16 @@ interface TicketDetailData {
     createdAt: string;
     updatedAt: string;
   };
+  actions?: Array<{
+    id: string;
+    actionType: string;
+    description: string;
+    amount: number;
+    currency: string;
+    status: string;
+    verificationStatus: string;
+    providerReference: string | null;
+  }>;
   events: Array<{
     id: string;
     eventType: string;
@@ -204,6 +217,55 @@ export default function TicketTrackingPage() {
               </div>
             </div>
           </div>
+
+          {/* Verified Resolution Outcome Banner */}
+          {(ticket.resolutionStatus === "resolved" || ticket.status === "resolved") && (
+            <div className="p-6 rounded-xl bg-emerald-50 border-2 border-emerald-300 text-emerald-950 space-y-3 shadow-xs">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-emerald-800 font-display font-bold uppercase text-sm">
+                  <CheckCircle2 className="h-5 w-5 text-emerald-600" />
+                  <span>Official Verified Resolution</span>
+                </div>
+                {ticket.resolvedAt && (
+                  <span className="text-[11px] font-mono text-emerald-800/80">
+                    Verified on {formatDate(ticket.resolvedAt)}
+                  </span>
+                )}
+              </div>
+              <p className="text-sm font-medium leading-relaxed text-emerald-900">
+                {ticket.resolutionOutcome ||
+                  "Complaint investigation and all remediation actions have concluded and verified."}
+              </p>
+
+              {data.actions && data.actions.length > 0 && (
+                <div className="pt-2 border-t border-emerald-200/80 space-y-2">
+                  <span className="text-[10px] uppercase font-bold text-emerald-800 tracking-wider">
+                    Completed Remediations
+                  </span>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {data.actions.map((act) => (
+                      <div
+                        key={act.id}
+                        className="p-3 rounded-lg bg-white border border-emerald-200 flex items-center justify-between text-xs"
+                      >
+                        <div>
+                          <span className="font-bold text-emerald-950 uppercase text-[11px] block">
+                            {act.actionType.replace("_", " ")}
+                          </span>
+                          <span className="text-emerald-800/80">{act.description}</span>
+                        </div>
+                        {act.providerReference && (
+                          <span className="font-mono text-[10px] font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 ml-2">
+                            {act.providerReference}
+                          </span>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
 
           {/* LIFECYCLE PROGRESS BAR */}
           <div>

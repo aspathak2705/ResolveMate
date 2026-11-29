@@ -1,161 +1,278 @@
 "use client";
 
-import * as React from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { BrandLogo } from "@/components/shared/brand-logo";
-import { RoleSwitcher } from "@/components/shared/role-switcher";
-import { UserRole } from "@/lib/permissions";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import {
-  Users,
-  Compass,
-  FileText,
-  Home,
-  Menu,
-  X,
-  LogOut,
-  Layers,
   ShieldAlert,
-  Mic,
+  LogIn,
+  LogOut,
+  UserCheck,
+  FileText,
+  Building2,
+  BookOpen,
+  LayoutDashboard,
+  Sparkles,
+  UserPlus,
 } from "lucide-react";
-import { cn } from "@/lib/utils";
 
-interface HeaderProps {
-  initialRole?: UserRole;
+interface UserProfile {
+  id: string;
+  name: string;
+  email: string;
+  role: "customer" | "employee" | "supervisor" | "administrator";
 }
 
-export function Header({ initialRole = "administrator" }: HeaderProps) {
-  const pathname = usePathname();
-  const [role, setRole] = React.useState<UserRole>(initialRole);
-  const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
+interface HeaderProps {
+  initialRole?: string;
+}
 
-  const navLinks = [
-    { href: "/", label: "Overview", icon: Home },
-    { href: "/intake", label: "File Complaint", icon: Mic, highlight: true },
-    { href: "/portal", label: "Customer Portal", icon: Layers },
-    { href: "/investigations", label: "Investigation Hub", icon: Compass, internalOnly: true },
-    { href: "/directory", label: "Employee Directory", icon: Users, badge: "224" },
-    { href: "/intelligence", label: "Company Intelligence", icon: Compass },
-    { href: "/policies", label: "Policies & SLAs", icon: FileText, internalOnly: true },
-  ];
+export function Header({ initialRole }: HeaderProps = {}) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const [user, setUser] = useState<UserProfile | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    fetchUser();
+  }, [pathname]);
+
+  const fetchUser = async () => {
+    try {
+      const res = await fetch("/api/auth/me");
+      if (res.ok) {
+        const data = await res.json();
+        if (data.authenticated && data.user) {
+          setUser(data.user);
+        } else {
+          setUser(null);
+        }
+      } else {
+        setUser(null);
+      }
+    } catch {
+      setUser(null);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleLogout = async () => {
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+      setUser(null);
+      router.push("/login");
+      router.refresh();
+    } catch (err) {
+      console.error("Logout failed:", err);
+    }
+  };
+
+  const getRoleBadgeVariant = (role: string) => {
+    switch (role) {
+      case "administrator":
+        return "bg-rose-500/10 text-rose-400 border-rose-500/20";
+      case "supervisor":
+        return "bg-amber-500/10 text-amber-400 border-amber-500/20";
+      case "employee":
+        return "bg-cyan-500/10 text-cyan-400 border-cyan-500/20";
+      default:
+        return "bg-emerald-500/10 text-emerald-400 border-emerald-500/20";
+    }
+  };
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-brand-venice/15 bg-brand-cream/90 backdrop-blur-md transition-all">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-        {/* Brand Logo */}
-        <BrandLogo />
-
-        {/* Desktop Navigation */}
-        <nav className="hidden md:flex items-center gap-1">
-          {navLinks.map((link) => {
-            const Icon = link.icon;
-            const isActive = pathname === link.href;
-
-            // Visual indicator if feature is internal only and user is currently viewing as customer
-            const isRestrictedForCustomer = link.internalOnly && role === "customer";
-
-            return (
-              <Link
-                key={link.href}
-                href={link.href}
-                className={cn(
-                  "flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition-colors",
-                  isActive
-                    ? "bg-brand-venice text-white shadow-xs"
-                    : "text-brand-deep hover:bg-white/70 hover:text-brand-venice",
-                  isRestrictedForCustomer && "opacity-60"
-                )}
-              >
-                <Icon className="h-4 w-4" />
-                <span>{link.label}</span>
-                {link.badge && (
-                  <span
-                    className={cn(
-                      "rounded-full px-1.5 py-0.2 text-[10px] font-bold",
-                      isActive
-                        ? "bg-white/20 text-white"
-                        : "bg-brand-rock/30 text-brand-venice"
-                    )}
-                  >
-                    {link.badge}
-                  </span>
-                )}
-                {isRestrictedForCustomer && (
-                  <span title="Internal only">
-                    <ShieldAlert className="h-3.5 w-3.5 text-amber-600" />
-                  </span>
-                )}
-              </Link>
-            );
-          })}
-        </nav>
-
-        {/* Actions & Role Switcher */}
-        <div className="hidden sm:flex items-center gap-3">
-          <RoleSwitcher currentRole={role} onRoleChange={(r) => setRole(r)} />
-
-          <Link
-            href="/login"
-            className="flex items-center gap-1.5 rounded-lg border border-brand-cream-border bg-white/80 px-3 py-1.5 text-xs font-semibold text-brand-deep hover:bg-white hover:text-brand-venice shadow-xs transition-colors"
-          >
-            <span>Demo Logins</span>
+    <header className="sticky top-0 z-50 w-full border-b border-border/40 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+      <div className="container mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
+        {/* Brand */}
+        <div className="flex items-center gap-6">
+          <Link href="/" className="flex items-center gap-2.5 transition-opacity hover:opacity-90">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary border border-primary/20">
+              <ShieldAlert className="h-5 w-5" />
+            </div>
+            <div className="flex flex-col">
+              <span className="font-bold tracking-tight text-foreground text-base">
+                Resolve<span className="text-primary">Mate</span>
+              </span>
+              <span className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium">
+                Autonomous Resolution
+              </span>
+            </div>
           </Link>
+
+          {/* Navigation links based on role */}
+          <nav className="hidden md:flex items-center gap-1 text-sm font-medium">
+            {!user ? (
+              // Public / Unauthenticated
+              <>
+                <Link
+                  href="/"
+                  className={`px-3 py-1.5 rounded-md transition-colors ${
+                    pathname === "/"
+                      ? "text-primary bg-primary/10"
+                      : "text-muted-foreground hover:text-foreground hover:bg-muted/50"
+                  }`}
+                >
+                  Overview
+                </Link>
+                <Link
+                  href="/intake"
+                  className={`px-3 py-1.5 rounded-md transition-colors ${
+                    pathname === "/intake"
+                      ? "text-primary bg-primary/10"
+                      : "text-muted-foreground hover:text-foreground hover:bg-muted/50"
+                  }`}
+                >
+                  File Complaint
+                </Link>
+                <Link
+                  href="/portal"
+                  className={`px-3 py-1.5 rounded-md transition-colors ${
+                    pathname.startsWith("/portal")
+                      ? "text-primary bg-primary/10"
+                      : "text-muted-foreground hover:text-foreground hover:bg-muted/50"
+                  }`}
+                >
+                  Track Status
+                </Link>
+              </>
+            ) : user.role === "customer" ? (
+              // Customer
+              <>
+                <Link
+                  href="/portal"
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md transition-colors ${
+                    pathname.startsWith("/portal")
+                      ? "text-primary bg-primary/10"
+                      : "text-muted-foreground hover:text-foreground hover:bg-muted/50"
+                  }`}
+                >
+                  <FileText className="h-4 w-4" />
+                  My Complaints
+                </Link>
+                <Link
+                  href="/intake"
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md transition-colors ${
+                    pathname === "/intake"
+                      ? "text-primary bg-primary/10"
+                      : "text-muted-foreground hover:text-foreground hover:bg-muted/50"
+                  }`}
+                >
+                  <Sparkles className="h-4 w-4" />
+                  Submit New Complaint
+                </Link>
+              </>
+            ) : (
+              // Internal Staff (Employee, Supervisor, Administrator)
+              <>
+                <Link
+                  href="/investigations"
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md transition-colors ${
+                    pathname.startsWith("/investigations")
+                      ? "text-primary bg-primary/10"
+                      : "text-muted-foreground hover:text-foreground hover:bg-muted/50"
+                  }`}
+                >
+                  <LayoutDashboard className="h-4 w-4" />
+                  {user.role === "supervisor"
+                    ? "Control Center"
+                    : user.role === "administrator"
+                    ? "Operations Deck"
+                    : "Assigned Tasks"}
+                </Link>
+                <Link
+                  href="/directory"
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md transition-colors ${
+                    pathname.startsWith("/directory")
+                      ? "text-primary bg-primary/10"
+                      : "text-muted-foreground hover:text-foreground hover:bg-muted/50"
+                  }`}
+                >
+                  <Building2 className="h-4 w-4" />
+                  Company Directory
+                </Link>
+                <Link
+                  href="/policies"
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md transition-colors ${
+                    pathname.startsWith("/policies")
+                      ? "text-primary bg-primary/10"
+                      : "text-muted-foreground hover:text-foreground hover:bg-muted/50"
+                  }`}
+                >
+                  <BookOpen className="h-4 w-4" />
+                  Operating Policies
+                </Link>
+                {user.role === "administrator" && (
+                  <Link
+                    href="/intelligence"
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md transition-colors ${
+                      pathname.startsWith("/intelligence")
+                        ? "text-primary bg-primary/10"
+                        : "text-muted-foreground hover:text-foreground hover:bg-muted/50"
+                    }`}
+                  >
+                    <UserCheck className="h-4 w-4" />
+                    Governance & Audit
+                  </Link>
+                )}
+              </>
+            )}
+          </nav>
         </div>
 
-        {/* Mobile menu button */}
-        <div className="flex md:hidden items-center gap-2">
-          <RoleSwitcher currentRole={role} onRoleChange={(r) => setRole(r)} />
-          <button
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="rounded-lg p-2 text-brand-deep hover:bg-white/80 transition-colors"
-            aria-label="Toggle navigation menu"
-          >
-            {mobileMenuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
-          </button>
+        {/* User Account Actions */}
+        <div className="flex items-center gap-3">
+          {loading ? (
+            <div className="h-8 w-20 animate-pulse rounded bg-muted/30" />
+          ) : user ? (
+            <div className="flex items-center gap-3">
+              <div className="hidden sm:flex flex-col items-end">
+                <span className="text-xs font-medium text-foreground">{user.name}</span>
+                <span className="text-[11px] text-muted-foreground">{user.email}</span>
+              </div>
+              <Badge
+                variant="outline"
+                className={`capitalize text-xs font-medium px-2 py-0.5 border ${getRoleBadgeVariant(
+                  user.role
+                )}`}
+              >
+                {user.role}
+              </Badge>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={handleLogout}
+                className="text-muted-foreground hover:text-foreground hover:bg-muted/50 gap-1.5 h-8 px-2.5"
+                title="Log out of ResolveMate"
+              >
+                <LogOut className="h-4 w-4" />
+                <span className="hidden sm:inline">Sign Out</span>
+              </Button>
+            </div>
+          ) : (
+            <div className="flex items-center gap-2">
+              <Link href="/login">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="text-muted-foreground hover:text-foreground h-8 px-3 gap-1.5"
+                >
+                  <LogIn className="h-4 w-4" />
+                  Sign In
+                </Button>
+              </Link>
+              <Link href="/signup">
+                <Button size="sm" className="h-8 px-3 gap-1.5 font-medium shadow-sm">
+                  <UserPlus className="h-4 w-4" />
+                  Register
+                </Button>
+              </Link>
+            </div>
+          )}
         </div>
       </div>
-
-      {/* Mobile Drawer */}
-      {mobileMenuOpen && (
-        <div className="md:hidden border-b border-brand-venice/15 bg-white px-4 py-4 space-y-2 shadow-elevated">
-          {navLinks.map((link) => {
-            const Icon = link.icon;
-            const isActive = pathname === link.href;
-            return (
-              <Link
-                key={link.href}
-                href={link.href}
-                onClick={() => setMobileMenuOpen(false)}
-                className={cn(
-                  "flex items-center justify-between rounded-lg px-3 py-2 text-sm font-semibold transition-colors",
-                  isActive
-                    ? "bg-brand-venice text-white"
-                    : "text-brand-deep hover:bg-brand-cream/60"
-                )}
-              >
-                <div className="flex items-center gap-2.5">
-                  <Icon className="h-4 w-4" />
-                  <span>{link.label}</span>
-                </div>
-                {link.badge && (
-                  <span className="rounded-full bg-brand-rock/30 px-2 py-0.5 text-xs font-bold text-brand-venice">
-                    {link.badge}
-                  </span>
-                )}
-              </Link>
-            );
-          })}
-          <div className="pt-2 border-t border-brand-cream-border flex justify-between items-center">
-            <Link
-              href="/login"
-              onClick={() => setMobileMenuOpen(false)}
-              className="text-xs font-semibold text-brand-venice hover:underline"
-            >
-              Demo Logins & Credentials →
-            </Link>
-          </div>
-        </div>
-      )}
     </header>
   );
 }

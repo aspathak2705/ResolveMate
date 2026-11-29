@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { getSession } from "@/lib/session";
+import { callOpenRouterJSON, getOpenRouterConfig } from "@/lib/openrouter";
 
 const transcriptSchema = z.object({
   transcript: z.string().optional(),
@@ -14,9 +16,9 @@ const transcriptSchema = z.object({
 });
 
 const complaintExtractionSchema = z.object({
-  customerName: z.string().min(2, "Customer name is required"),
-  customerEmail: z.string().email("Valid customer email is required"),
-  orderNumber: z.string().min(3, "Order reference number is required"),
+  customerName: z.string().default(""),
+  customerEmail: z.string().default(""),
+  orderNumber: z.string().default(""),
   category: z.enum([
     "Damaged Item",
     "Late Delivery",
@@ -26,14 +28,15 @@ const complaintExtractionSchema = z.object({
     "Quality Defect",
     "General Complaint",
   ]),
-  title: z.string().min(5, "Complaint title/summary is required"),
-  description: z.string().min(10, "Detailed issue description is required"),
-  desiredResolution: z.string().min(3, "Desired resolution is required"),
+  title: z.string().min(3),
+  description: z.string().min(5),
+  desiredResolution: z.string().default("Replacement or Full Refund"),
   priority: z.enum(["low", "medium", "high", "urgent"]).default("medium"),
 });
 
 export async function POST(req: NextRequest) {
   try {
+    const session = await getSession();
     const body = await req.json();
     const parsed = transcriptSchema.safeParse(body);
 
@@ -49,11 +52,49 @@ export async function POST(req: NextRequest) {
       parsed.data.messages?.map((m) => `${m.role.toUpperCase()}: ${m.text}`).join("\n") ||
       "";
 
-    // Rule-based and pattern-based structured extraction for high reliability
+    if (!fullTranscript.trim()) {
+      return NextResponse.json(
+        { error: "Transcript is empty. Complete a voice conversation before extracting." },
+        { status: 400 }
+      );
+    }
+
+    // Try OpenRouter structured extraction if configured
+    const cfg = getOpenRouterConfig();
+    if (cfg.configured) {
+      const aiRes = await callOpenRouterJSON({
+        systemPrompt:
+          "Extract structured complaint fields from the voice transcript. Output strictly JSON. Never invent customer name, email, or order number if not stated in transcript (leave empty string if missing).",
+        userPrompt: `Transcript:\n${fullTranscript}\n\nReturn JSON with keys: customerName, customerEmail, orderNumber, category (one of: "Damaged Item", "Late Delivery", "Missing Component", "Billing Issue", "Incorrect Product", "Quality Defect", "General Complaint"), title, description, desiredResolution, priority ("low" | "medium" | "high" | "urgent").`,
+        schema: complaintExtractionSchema,
+        temperature: 0.1,
+        timeoutMs: 20000,
+      });
+
+      if (aiRes.ok) {
+        const data = aiRes.data;
+        return NextResponse.json({
+          success: true,
+          extractionSource: "openrouter_ai",
+          aiModel: aiRes.model,
+          extracted: {
+            customerName: data.customerName || session?.name || "",
+            customerEmail: data.customerEmail || session?.email || "",
+            orderNumber: data.orderNumber || "",
+            category: data.category,
+            title: data.title,
+            description: data.description,
+            desiredResolution: data.desiredResolution,
+            priority: data.priority,
+          },
+        });
+      }
+    }
+
+    // Honest deterministic pattern extraction (no fake customer identity or fake order numbers)
     const emailMatch = fullTranscript.match(/([a-zA-Z0-9._-]+@[a-zA-Z0-9._-]+\.[a-zA-Z0-9_-]+)/i);
     const orderMatch = fullTranscript.match(/(?:order|ord|order number|po|reference|ref|#)\s*[:#]?\s*([a-zA-Z0-9-]{4,16})/i);
-    
-    // Category classification matching
+
     let category: z.infer<typeof complaintExtractionSchema>["category"] = "General Complaint";
     const lowerText = fullTranscript.toLowerCase();
     if (lowerText.includes("damage") || lowerText.includes("broken") || lowerText.includes("shattered") || lowerText.includes("cracked")) {
@@ -70,17 +111,15 @@ export async function POST(req: NextRequest) {
       category = "Quality Defect";
     }
 
-    // Desired resolution heuristic
     let desiredResolution = "Replacement or Full Refund";
     if (lowerText.includes("refund") && !lowerText.includes("replace")) {
-      desiredResolution = "Full Refund to Original Payment Method";
+      desiredResolution = "Full Refund";
     } else if (lowerText.includes("replace") || lowerText.includes("replacement") || lowerText.includes("reship")) {
-      desiredResolution = "Immediate Replacement Dispatch";
+      desiredResolution = "Replacement Dispatch";
     } else if (lowerText.includes("store credit") || lowerText.includes("credit")) {
-      desiredResolution = "Store Credit with Expedited Processing";
+      desiredResolution = "Store Credit";
     }
 
-    // Urgency priority heuristic
     let priority: "low" | "medium" | "high" | "urgent" = "medium";
     if (lowerText.includes("urgent") || lowerText.includes("asap") || lowerText.includes("furious") || lowerText.includes("immediately")) {
       priority = "urgent";
@@ -88,26 +127,25 @@ export async function POST(req: NextRequest) {
       priority = "high";
     }
 
-    // Extracted payload
-    const extracted = {
-      customerName: "Sarah Jenkins", // default or fallback from authenticated user
-      customerEmail: emailMatch ? emailMatch[1] : "customer@acmecorp.com",
-      orderNumber: orderMatch ? orderMatch[1].toUpperCase() : "ORD-2026-9482",
-      category,
-      title: `${category}: Issue with Order ${orderMatch ? orderMatch[1].toUpperCase() : "ORD-2026-9482"}`,
-      description: fullTranscript.trim() || "Customer reported complaint via ElevenLabs voice agent.",
-      desiredResolution,
-      priority,
-    };
+    const extractedOrder = orderMatch ? orderMatch[1].toUpperCase() : "";
 
     return NextResponse.json({
       success: true,
-      extracted,
-      rawTranscriptLength: fullTranscript.length,
+      extractionSource: "rule_based_fallback",
+      extracted: {
+        customerName: session?.name || "",
+        customerEmail: emailMatch ? emailMatch[1] : session?.email || "",
+        orderNumber: extractedOrder,
+        category,
+        title: extractedOrder ? `${category}: Issue with Order ${extractedOrder}` : `${category} Complaint`,
+        description: fullTranscript.trim(),
+        desiredResolution,
+        priority,
+      },
     });
   } catch (error: any) {
     return NextResponse.json(
-      { error: "Extraction failed", message: error.message },
+      { error: "Failed to extract voice complaint", message: error.message },
       { status: 500 }
     );
   }

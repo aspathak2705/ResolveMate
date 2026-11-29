@@ -2,6 +2,14 @@ import { NextRequest, NextResponse } from "next/server";
 import { repository } from "@/db/repository";
 import { reassessInvestigationAfterResponse } from "@/lib/reassessment";
 import { z } from "zod";
+import crypto from "crypto";
+
+function safeCompare(a: string, b: string): boolean {
+  const bufA = Buffer.from(a);
+  const bufB = Buffer.from(b);
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
 
 const formWebhookPayloadSchema = z.object({
   formId: z.string().optional(),
@@ -29,24 +37,26 @@ const formWebhookPayloadSchema = z.object({
 
 export async function POST(req: NextRequest) {
   try {
-    // 1. Authenticate webhook request via shared secret
-    const configuredSecret = process.env.GOOGLE_FORMS_WEBHOOK_SECRET?.trim();
+    // 1. Authenticate webhook request via shared secret (supports both canonical & bridge var names)
+    const configuredSecret =
+      process.env.GOOGLE_FORMS_WEBHOOK_SECRET?.trim() ||
+      process.env.RESOLVEMATE_WEBHOOK_SECRET?.trim();
     const providedSecret =
       req.headers.get("x-webhook-secret") ||
       req.headers.get("authorization")?.replace("Bearer ", "");
 
     if (!configuredSecret) {
-      console.warn("⚠️ GOOGLE_FORMS_WEBHOOK_SECRET is not configured on server.");
+      console.warn("⚠️ Webhook secret (GOOGLE_FORMS_WEBHOOK_SECRET / RESOLVEMATE_WEBHOOK_SECRET) is not configured.");
       return NextResponse.json(
         {
           error: "Webhook unconfigured",
-          message: "GOOGLE_FORMS_WEBHOOK_SECRET must be set in server environment.",
+          message: "GOOGLE_FORMS_WEBHOOK_SECRET or RESOLVEMATE_WEBHOOK_SECRET must be set in server environment.",
         },
         { status: 503 }
       );
     }
 
-    if (!providedSecret || providedSecret !== configuredSecret) {
+    if (!providedSecret || !safeCompare(providedSecret, configuredSecret)) {
       console.warn("❌ Webhook authentication failed: invalid or missing secret.");
       return NextResponse.json(
         { error: "Unauthorized", message: "Invalid or missing webhook secret." },
@@ -96,16 +106,25 @@ export async function POST(req: NextRequest) {
     const ticketTasks = await repository.getTasksForTicket(ticketDetail.ticket.id!);
     const task =
       (await repository.getTaskById(payload.taskId)) ||
-      ticketTasks.find((t) => t.id === payload.taskId) ||
-      ticketTasks[0];
+      ticketTasks.find((t) => t.id === payload.taskId);
 
     if (!task) {
       return NextResponse.json(
         {
           error: "Task not found",
-          message: `No task found matching taskId '${payload.taskId}' for ticket '${payload.ticketId}'.`,
+          message: `No task found matching taskId '${payload.taskId}' for ticket '${payload.ticketId}'. Refusing fabricated or nonexistent task attachment.`,
         },
         { status: 404 }
+      );
+    }
+
+    if (task.ticketId !== ticketDetail.ticket.id && task.ticketId !== ticketDetail.ticket.ticketNumber) {
+      return NextResponse.json(
+        {
+          error: "Task ticket mismatch",
+          message: `Task '${payload.taskId}' does not belong to ticket '${payload.ticketId}'.`,
+        },
+        { status: 400 }
       );
     }
 

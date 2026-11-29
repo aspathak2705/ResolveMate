@@ -8,11 +8,21 @@ export async function GET(
 ) {
   try {
     const session = await getSession();
-    const currentRole = session?.role || "customer";
-    const userEmail = session?.email || "sarah.jenkins@acmecorp.com";
-    const userId = session?.id || "usr_customer_01";
+    const { searchParams } = new URL(req.url);
+    const queryEmail = searchParams.get("email");
 
-    const { ticket, events, department, authorized } =
+    if (!session && !queryEmail) {
+      return NextResponse.json(
+        { error: "Unauthorized", message: "Authentication or verified email required to track ticket." },
+        { status: 401 }
+      );
+    }
+
+    const currentRole = session?.role || "customer";
+    const userEmail = session?.email || queryEmail || "";
+    const userId = session?.id || "anonymous";
+
+    const { ticket, events, department, actions, approvals, authorized } =
       await repository.getTicketDetails(params.id, currentRole, userEmail, userId);
 
     if (!ticket) {
@@ -28,6 +38,8 @@ export async function GET(
       ticket,
       events,
       department,
+      actions,
+      approvals,
     });
   } catch (error: any) {
     return NextResponse.json(

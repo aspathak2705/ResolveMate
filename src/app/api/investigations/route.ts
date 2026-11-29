@@ -10,7 +10,16 @@ import { z } from "zod";
 export async function GET(req: NextRequest) {
   try {
     const session = await getSession();
-    const currentRole = session?.role || "administrator";
+    if (!session) {
+      return NextResponse.json(
+        {
+          error: "Unauthorized",
+          message: "Authentication required to access internal investigation workspace.",
+        },
+        { status: 401 }
+      );
+    }
+    const currentRole = session.role;
 
     // Server-side RBAC: Customers strictly forbidden from company investigation workspace
     if (currentRole === "customer") {
@@ -28,6 +37,9 @@ export async function GET(req: NextRequest) {
     const responses = await repository.getAllResponses();
     const departments = await repository.getDepartments();
     const { employees } = await repository.getEmployees({ limit: 250 });
+    const actions = await repository.getAllActions();
+    const pendingApprovals = await repository.getPendingApprovals();
+    const auditLogs = await repository.getAuditHistory();
 
     return NextResponse.json({
       success: true,
@@ -37,6 +49,9 @@ export async function GET(req: NextRequest) {
       responses,
       departments,
       employees,
+      actions,
+      pendingApprovals,
+      auditLogs: auditLogs.slice(-25).reverse(),
       stats: {
         totalTickets: tickets.length,
         inInvestigation: tickets.filter((t) => t.status === "investigating").length,
@@ -44,6 +59,8 @@ export async function GET(req: NextRequest) {
         tasksCompleted: tasks.filter((t) => t.status === "completed").length,
         escalatedToSupervisor: tickets.filter((t) => t.investigationStatus === "escalated_to_supervisor").length,
         readyForAction: tickets.filter((t) => t.investigationStatus === "ready_for_action").length,
+        pendingApprovals: pendingApprovals.length,
+        actionsExecuted: actions.filter((a) => a.status === "executed").length,
       },
     });
   } catch (error: any) {
@@ -61,7 +78,10 @@ const dispatchInvestigationSchema = z.object({
 export async function POST(req: NextRequest) {
   try {
     const session = await getSession();
-    const currentRole = session?.role || "administrator";
+    if (!session) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    const currentRole = session.role;
 
     if (currentRole === "customer") {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });

@@ -10,7 +10,8 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx src/db/migrate.ts",
     "db:push": "drizzle-kit push",
-    "db:seed": "tsx src/db/seed.ts"
+    "db:seed": "tsx src/db/seed.ts",
+    "admin:bootstrap": "tsx src/db/bootstrap-admin.ts"
   },
   "dependencies": {
     "@elevenlabs/react": "^1.24.0",

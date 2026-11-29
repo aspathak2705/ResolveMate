@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
 import { Badge } from "@/components/ui/badge";
@@ -43,15 +44,6 @@ export default function PoliciesPage() {
     fetchPolicies();
   }, [fetchPolicies]);
 
-  async function elevateToEmployee() {
-    await fetch("/api/auth/switch-role", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ role: "employee" }),
-    });
-    window.location.reload();
-  }
-
   return (
     <div className="min-h-screen flex flex-col bg-brand-cream text-brand-deep">
       <Header />
@@ -86,10 +78,17 @@ export default function PoliciesPage() {
               Company operational policies, refund ceilings, and internal approval thresholds are confidential internal intelligence.
               Customer accounts are not authorized to access internal policy rules.
             </p>
-            <div className="pt-2">
-              <Button onClick={elevateToEmployee} variant="default" size="sm" className="gap-2 text-xs">
-                <ShieldCheck className="h-4 w-4" /> Elevate Session to Employee Role to Inspect
-              </Button>
+            <div className="pt-2 flex items-center justify-center gap-3">
+              <Link href="/portal">
+                <Button variant="default" size="sm" className="gap-2 text-xs">
+                  Return to Customer Portal
+                </Button>
+              </Link>
+              <Link href="/login">
+                <Button variant="outline" size="sm" className="gap-2 text-xs">
+                  Sign In with Staff Account
+                </Button>
+              </Link>
             </div>
           </div>
         ) : (

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { BrandLogo } from "@/components/shared/brand-logo";
-import { ShieldCheck, Sparkles, Database, Lock, Cpu } from "lucide-react";
+import { ShieldCheck, Lock, Headphones, FileText } from "lucide-react";
 
 export function Footer() {
   return (
@@ -10,47 +10,45 @@ export function Footer() {
           <div className="md:col-span-2 space-y-3">
             <BrandLogo showTagline />
             <p className="text-sm text-brand-deep/75 max-w-md leading-relaxed mt-2">
-              ResolveMate is an AI Resolution Teammate that coordinates cross-departmental investigations,
-              enforces policy-compliant resolutions, verifies business outcomes, and keeps customers informed.
+              ResolveMate is an autonomous resolution teammate coordinating cross-departmental investigations,
+              enforcing policy-compliant resolutions, verifying business outcomes, and keeping customers informed.
             </p>
             <div className="flex items-center gap-3 pt-2 text-xs text-brand-deep/60">
               <span className="flex items-center gap-1">
-                <Database className="h-3.5 w-3.5 text-brand-venice" /> Neon PostgreSQL
+                <ShieldCheck className="h-3.5 w-3.5 text-primary" /> Enterprise Grade
               </span>
               <span>•</span>
               <span className="flex items-center gap-1">
-                <Lock className="h-3.5 w-3.5 text-brand-venice" /> Role-Based Security
-              </span>
-              <span>•</span>
-              <span className="flex items-center gap-1">
-                <Cpu className="h-3.5 w-3.5 text-brand-venice" /> Drizzle ORM
+                <Lock className="h-3.5 w-3.5 text-primary" /> End-to-End Governance
               </span>
             </div>
           </div>
 
           <div>
             <h4 className="font-display text-sm font-bold uppercase tracking-wider text-brand-deep mb-3">
-              Company Intelligence
+              Customer Services
             </h4>
             <ul className="space-y-2 text-xs font-medium text-brand-deep/80">
               <li>
-                <Link href="/directory" className="hover:text-brand-venice transition-colors">
-                  Employee Directory (224 Records)
+                <Link href="/intake" className="hover:text-brand-venice transition-colors flex items-center gap-1.5">
+                  <Headphones className="h-3.5 w-3.5 text-muted-foreground" />
+                  File Complaint
                 </Link>
               </li>
               <li>
-                <Link href="/intelligence" className="hover:text-brand-venice transition-colors">
-                  7 Department Workflows
+                <Link href="/portal" className="hover:text-brand-venice transition-colors flex items-center gap-1.5">
+                  <FileText className="h-3.5 w-3.5 text-muted-foreground" />
+                  Track Status
                 </Link>
               </li>
               <li>
-                <Link href="/policies" className="hover:text-brand-venice transition-colors">
-                  SLA & Concession Policies
+                <Link href="/signup" className="hover:text-brand-venice transition-colors">
+                  Customer Registration
                 </Link>
               </li>
               <li>
                 <Link href="/login" className="hover:text-brand-venice transition-colors">
-                  Authentication & Role Switcher
+                  Account Sign In
                 </Link>
               </li>
             </ul>
@@ -58,34 +56,40 @@ export function Footer() {
 
           <div>
             <h4 className="font-display text-sm font-bold uppercase tracking-wider text-brand-deep mb-3">
-              Phase 1 Deliverables
+              Enterprise Workspaces
             </h4>
-            <ul className="space-y-1.5 text-xs text-brand-deep/70">
-              <li className="flex items-center gap-1.5">
-                <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
-                <span>Design System & Tokens</span>
+            <ul className="space-y-2 text-xs font-medium text-brand-deep/80">
+              <li>
+                <Link href="/investigations" className="hover:text-brand-venice transition-colors">
+                  Resolution Operations Deck
+                </Link>
               </li>
-              <li className="flex items-center gap-1.5">
-                <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
-                <span>210+ Directory Records Seeded</span>
+              <li>
+                <Link href="/directory" className="hover:text-brand-venice transition-colors">
+                  Specialist Directory
+                </Link>
               </li>
-              <li className="flex items-center gap-1.5">
-                <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
-                <span>Normalized DB Schema (11 tables)</span>
+              <li>
+                <Link href="/policies" className="hover:text-brand-venice transition-colors">
+                  Operating Policies & SLAs
+                </Link>
               </li>
-              <li className="flex items-center gap-1.5">
-                <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
-                <span>Server-Side Security Boundaries</span>
+              <li>
+                <Link href="/intelligence" className="hover:text-brand-venice transition-colors">
+                  Governance & Compliance
+                </Link>
               </li>
             </ul>
           </div>
         </div>
 
         <div className="border-t border-brand-cream-border pt-6 flex flex-col sm:flex-row items-center justify-between text-xs text-brand-deep/60 gap-4">
-          <p>© {new Date().getFullYear()} ResolveMate Platform. Phase 1 Implementation Complete.</p>
-          <p className="font-editorial-serif italic text-brand-venice">
-            Autonomous resolution built with enterprise discipline.
-          </p>
+          <p>© {new Date().getFullYear()} ResolveMate Technologies Inc. All rights reserved.</p>
+          <div className="flex items-center gap-4">
+            <span className="font-editorial-serif italic text-brand-venice">
+              Autonomous resolution with enterprise discipline.
+            </span>
+          </div>
         </div>
       </div>
     </footer>

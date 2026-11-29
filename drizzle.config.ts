@@ -1,8 +1,12 @@
 import { defineConfig } from "drizzle-kit";
 import * as dotenv from "dotenv";
+import * as fs from "fs";
 
-dotenv.config({ path: ".env.local" });
-dotenv.config();
+if (fs.existsSync(".env.local")) {
+  dotenv.config({ path: ".env.local", override: true });
+} else {
+  dotenv.config();
+}
 
 export default defineConfig({
   schema: "./src/db/schema.ts",

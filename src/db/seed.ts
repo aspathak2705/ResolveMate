@@ -1,15 +1,16 @@
-import { db } from "./index";
-import { departments, employees, companyPolicies, users } from "./schema";
-import { SEED_DEPARTMENTS, SEED_POLICIES, DEMO_USERS, generateSeedEmployees } from "./seed-data";
+import { db, getPool } from "./index";
+import { departments, employees, companyPolicies } from "./schema";
+import { SEED_DEPARTMENTS, SEED_POLICIES, generateSeedEmployees } from "./seed-data";
 
 export async function runSeed() {
-  console.log("🌱 Starting ResolveMate Phase 1 database seeding...");
+  console.log("Starting ResolveMate PostgreSQL directory & policy seeding...");
 
-  try {
-    // 1. Seed Departments
-    console.log(`Inserting ${SEED_DEPARTMENTS.length} departments...`);
-    for (const dept of SEED_DEPARTMENTS) {
-      await db.insert(departments).values({
+  // 1. Seed Departments (7)
+  console.log(`Seeding ${SEED_DEPARTMENTS.length} departments...`);
+  for (const dept of SEED_DEPARTMENTS) {
+    await db
+      .insert(departments)
+      .values({
         id: dept.id,
         name: dept.name,
         code: dept.code,
@@ -17,14 +18,17 @@ export async function runSeed() {
         headEmployeeId: dept.headEmployeeId,
         slaHours: dept.slaHours,
         active: true,
-      }).onConflictDoNothing();
-    }
+      })
+      .onConflictDoNothing();
+  }
 
-    // 2. Seed Employees
-    const seedEmployees = generateSeedEmployees();
-    console.log(`Inserting ${seedEmployees.length} realistic employee directory records across 7 departments...`);
-    for (const emp of seedEmployees) {
-      await db.insert(employees).values({
+  // 2. Seed Employees (224 approved directory records)
+  const seedEmployees = generateSeedEmployees();
+  console.log(`Seeding ${seedEmployees.length} employee directory records...`);
+  for (const emp of seedEmployees) {
+    await db
+      .insert(employees)
+      .values({
         id: emp.id,
         employeeId: emp.employeeId,
         fullName: emp.fullName,
@@ -38,13 +42,16 @@ export async function runSeed() {
         availabilityStatus: emp.availabilityStatus,
         activeStatus: emp.activeStatus,
         isDemoRecord: true,
-      }).onConflictDoNothing();
-    }
+      })
+      .onConflictDoNothing();
+  }
 
-    // 3. Seed Policies
-    console.log(`Inserting ${SEED_POLICIES.length} company policies...`);
-    for (const pol of SEED_POLICIES) {
-      await db.insert(companyPolicies).values({
+  // 3. Seed Company Policies
+  console.log(`Seeding ${SEED_POLICIES.length} company policies...`);
+  for (const pol of SEED_POLICIES) {
+    await db
+      .insert(companyPolicies)
+      .values({
         id: pol.id,
         code: pol.code,
         title: pol.title,
@@ -55,30 +62,26 @@ export async function runSeed() {
         requiresSupervisorApproval: pol.requiresSupervisorApproval,
         slaHours: pol.slaHours,
         isActive: pol.isActive,
-      }).onConflictDoNothing();
-    }
-
-    // 4. Seed Demo Users
-    console.log(`Inserting ${DEMO_USERS.length} demo role users...`);
-    for (const usr of DEMO_USERS) {
-      await db.insert(users).values({
-        id: usr.id,
-        email: usr.email,
-        name: usr.name,
-        role: usr.role,
-        passwordHash: usr.passwordHash,
-      }).onConflictDoNothing();
-    }
-
-    console.log("✅ Seed completed successfully! 224 employees, 7 departments, policies and users populated.");
-  } catch (error) {
-    console.warn("⚠️ Live database connection not accessible or offline, fallback repository active:", error);
+      })
+      .onConflictDoNothing();
   }
+
+  console.log("Seed complete: 7 departments, 224 employees, and company policies populated. No demo users seeded.");
 }
 
 if (require.main === module) {
-  runSeed().then(() => process.exit(0)).catch((err) => {
-    console.error(err);
-    process.exit(1);
-  });
+  runSeed()
+    .then(async () => {
+      await getPool().end();
+      process.exit(0);
+    })
+    .catch(async (err) => {
+      console.error("Seed failed:", err?.message || err);
+      try {
+        await getPool().end();
+      } catch {
+        // ignore pool close error
+      }
+      process.exit(1);
+    });
 }

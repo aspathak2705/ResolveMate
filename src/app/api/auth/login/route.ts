@@ -21,19 +21,11 @@ export async function POST(req: NextRequest) {
     }
 
     const { email, password } = parsed.data;
-    const user = await repository.getUserByEmail(email);
+    const user = await repository.authenticateUser(email, password);
 
     if (!user) {
       return NextResponse.json(
-        { error: "Account not found with this email" },
-        { status: 401 }
-      );
-    }
-
-    // In demo environment, accept 'password123' or any password for demo users
-    if (password !== "password123" && password !== "demo") {
-      return NextResponse.json(
-        { error: "Invalid credentials. Use 'password123' for demo users." },
+        { error: "Invalid email or password. Please verify your credentials." },
         { status: 401 }
       );
     }
@@ -47,6 +39,9 @@ export async function POST(req: NextRequest) {
       departmentId: user.departmentId,
     });
 
+    // Determine appropriate authorized workspace redirect
+    const redirectTo = user.role === "customer" ? "/portal" : "/investigations";
+
     return NextResponse.json({
       success: true,
       user: {
@@ -55,6 +50,7 @@ export async function POST(req: NextRequest) {
         name: user.name,
         role: user.role,
       },
+      redirectTo,
     });
   } catch (error: any) {
     return NextResponse.json(

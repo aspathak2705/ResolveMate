@@ -193,14 +193,14 @@ function onEmployeeFormSubmit(e) {
     "Inspection Findings",
     "What did you find?",
     "Summary",
-  ]) || "Physical inspection completed by department specialist.";
+  ]);
 
   var rootCause = findFieldValue(answers, [
     "Root Cause",
     "Root Cause Category",
     "Cause of Defect",
     "Failure Mode",
-  ]) || "operational_discrepancy";
+  ]);
 
   var faultAttributionRaw = findFieldValue(answers, [
     "Fault Attribution",
@@ -208,9 +208,7 @@ function onEmployeeFormSubmit(e) {
     "Responsible Party",
     "Party at Fault",
     "Whose Fault?",
-  ]) || "carrier";
-
-  var faultAttribution = normalizeAttribution(faultAttributionRaw);
+  ]);
 
   var recommendedAction = findFieldValue(answers, [
     "Recommended Action",
@@ -218,7 +216,7 @@ function onEmployeeFormSubmit(e) {
     "Action",
     "Next Action",
     "Recommendation",
-  ]) || "Proceed with standard policy resolution.";
+  ]);
 
   var followupRaw = findFieldValue(answers, [
     "Requires Secondary Department?",
@@ -240,20 +238,44 @@ function onEmployeeFormSubmit(e) {
     "Department Required",
   ]);
 
-  // Construct payload strictly matching ResolveMate webhook contract
+  // Strict validation: Reject immediately if required IDs or findings are missing.
+  // Never fabricate ticket, task, employee, or findings.
+  if (!ticketId || String(ticketId).trim() === "") {
+    Logger.log("❌ REJECTED: Form submission [" + responseId + "] is missing a required Ticket ID. Refusing to forward fabricated ticket data.");
+    return;
+  }
+
+  if (!taskId || String(taskId).trim() === "") {
+    Logger.log("❌ REJECTED: Form submission [" + responseId + "] is missing a required Task ID. Refusing to forward fabricated task data.");
+    return;
+  }
+
+  if (!employeeEmail || String(employeeEmail).trim() === "") {
+    Logger.log("❌ REJECTED: Form submission [" + responseId + "] is missing Employee Email. Submitter identity required.");
+    return;
+  }
+
+  if (!findingSummary || String(findingSummary).trim() === "") {
+    Logger.log("❌ REJECTED: Form submission [" + responseId + "] is missing Investigation Findings. Cannot fabricate findings.");
+    return;
+  }
+
+  var faultAttribution = faultAttributionRaw ? normalizeAttribution(faultAttributionRaw) : "carrier";
+
+  // Construct payload strictly matching ResolveMate webhook contract without fabricated fallbacks
   var payload = {
     formId: expectedFormId || "employee_investigation_form",
     responseId: responseId,
     submittedAt: timestamp,
-    ticketId: ticketId || "TKT-2026-1042",
-    taskId: taskId || "task_01",
-    employeeEmail: employeeEmail,
-    findingSummary: String(findingSummary),
-    rootCauseCategory: String(rootCause),
+    ticketId: String(ticketId).trim(),
+    taskId: String(taskId).trim(),
+    employeeEmail: String(employeeEmail).trim(),
+    findingSummary: String(findingSummary).trim(),
+    rootCauseCategory: rootCause ? String(rootCause).trim() : "operational_discrepancy",
     faultAttribution: faultAttribution,
-    recommendedAction: String(recommendedAction),
+    recommendedAction: recommendedAction ? String(recommendedAction).trim() : null,
     requiresFollowup: requiresFollowup,
-    nextDepartmentId: nextDept ? String(nextDept).toLowerCase() : null,
+    nextDepartmentId: nextDept ? String(nextDept).toLowerCase().trim() : null,
     rawAnswers: answers,
     evidenceAttachments: [],
   };
