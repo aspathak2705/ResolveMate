@@ -107,6 +107,10 @@ export const tickets = pgTable(
     assignedEmployeeId: varchar("assigned_employee_id", { length: 128 }).references(() => employees.id),
     aiConfidenceScore: integer("ai_confidence_score").default(85), // 0 to 100
     aiSummary: text("ai_summary"),
+    desiredResolution: text("desired_resolution"),
+    idempotencyKey: varchar("idempotency_key", { length: 128 }).unique(),
+    confirmationEmailStatus: varchar("confirmation_email_status", { length: 32 }).default("pending"), // 'sent' | 'failed' | 'unconfigured' | 'pending'
+    confirmationEmailId: varchar("confirmation_email_id", { length: 128 }),
     isConfidential: boolean("is_confidential").default(false),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at").defaultNow().notNull(),
