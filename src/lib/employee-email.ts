@@ -15,14 +15,19 @@ export async function sendEmployeeTaskNotification(
   employee: SeedEmployee
 ): Promise<EmployeeEmailResult> {
   const apiKey = process.env.RESEND_API_KEY?.trim();
-  const formUrl =
-    process.env.GOOGLE_EMPLOYEE_INVESTIGATION_FORM_URL ||
-    "https://docs.google.com/forms/d/e/1FAIpQLSfEmployeeFormPlaceholder/viewform";
+  const formUrl = process.env.GOOGLE_EMPLOYEE_INVESTIGATION_FORM_URL?.trim();
 
-  // Construct secure link with pre-filled Ticket ID & Task ID if supported, or clear reference
-  const directFormLink = `${formUrl}?usp=pp_url&entry.ticket_id=${encodeURIComponent(
-    ticket.ticketNumber
-  )}&entry.task_id=${encodeURIComponent(task.id)}`;
+  if (!formUrl) {
+    console.warn(`⚠️ GOOGLE_EMPLOYEE_INVESTIGATION_FORM_URL is not configured.`);
+  }
+
+  // Construct link with ticket & task identifiers
+  const separator = formUrl && formUrl.includes("?") ? "&" : "?";
+  const directFormLink = formUrl
+    ? `${formUrl}${separator}usp=pp_url&entry.ticket_id=${encodeURIComponent(
+        ticket.ticketNumber
+      )}&entry.task_id=${encodeURIComponent(task.id)}`
+    : "#";
 
   if (!apiKey) {
     console.warn(`⚠️ RESEND_API_KEY is not configured. Task email to ${employee.workEmail} skipped.`);

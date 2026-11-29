@@ -128,15 +128,41 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 4. Validate employee association
+    // 4. Validate employee association strictly
     let employeeId = payload.employeeId || task.assignedEmployeeId;
     if (payload.employeeEmail) {
-      const matchedEmployee = (await repository.getEmployees({ limit: 250 })).employees.find(
+      const { employees: dirEmployees } = await repository.getEmployees({ limit: 250 });
+      const matchedEmployee = dirEmployees.find(
         (e) => e.workEmail.toLowerCase() === payload.employeeEmail?.toLowerCase()
       );
-      if (matchedEmployee) {
-        employeeId = matchedEmployee.id;
+      if (!matchedEmployee) {
+        return NextResponse.json(
+          {
+            error: "Unknown employee",
+            message: `Submitter email '${payload.employeeEmail}' does not match any verified directory employee.`,
+          },
+          { status: 403 }
+        );
       }
+
+      const isAssignedEmployee = matchedEmployee.id === task.assignedEmployeeId;
+      const isDeptSupervisor =
+        matchedEmployee.departmentId === task.departmentId &&
+        (matchedEmployee.designation.includes("Supervisor") ||
+          matchedEmployee.designation.includes("Manager") ||
+          matchedEmployee.designation.includes("VP"));
+
+      if (task.assignedEmployeeId && !isAssignedEmployee && !isDeptSupervisor) {
+        return NextResponse.json(
+          {
+            error: "Employee task mismatch",
+            message: `Employee '${matchedEmployee.workEmail}' is not assigned to task '${task.id}'.`,
+          },
+          { status: 403 }
+        );
+      }
+
+      employeeId = matchedEmployee.id;
     }
 
     // 5. Idempotent persistence in investigation_responses table

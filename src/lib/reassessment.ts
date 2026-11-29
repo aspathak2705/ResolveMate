@@ -3,6 +3,7 @@ import { repository, TaskRecord, TicketRecord, InvestigationResponseRecord } fro
 import { SEED_POLICIES } from "@/db/seed-data";
 import { assignInvestigationTask } from "./routing";
 import { callOpenRouterJSON, getOpenRouterConfig } from "./openrouter";
+import { sendEmployeeTaskNotification } from "./employee-email";
 
 export interface ReassessmentResult {
   action: "supervisor_escalation" | "secondary_task_routing" | "clarification_requested" | "action_ready";
@@ -147,6 +148,29 @@ Return strictly valid JSON:
     aiDecision?.requiresSecondaryTask;
 
   if (needsSecondary) {
+    const existingTasks = await repository.getTasksForTicket(ticket.id);
+    if (existingTasks.length >= 4) {
+      const supervisorId = "emp_pkq_001";
+      const reason = `Bounded investigation limit reached (${existingTasks.length} tasks). Escalated to supervisor for final determination.`;
+      await repository.updateTicketInvestigation(
+        ticket.id,
+        ticket.investigationPlan,
+        "escalated_to_supervisor",
+        reason,
+        supervisorId
+      );
+      return {
+        action: "supervisor_escalation",
+        reason,
+        nextStep: "Supervisor review pending after reaching max follow-up task limit.",
+        escalatedToSupervisor: true,
+        supervisorId,
+        reassessmentSource,
+        aiModel,
+        fallbackReason,
+      };
+    }
+
     const nextDeptId = response.nextDepartmentId || aiDecision?.nextDepartmentId || "dept_shl";
 
     const secondaryTask = await assignInvestigationTask(ticket.id, {
@@ -162,6 +186,13 @@ Return strictly valid JSON:
       deadlineHours: 18,
       dependencies: [task.id],
     });
+
+    if (secondaryTask.success && secondaryTask.taskId && secondaryTask.assignedEmployee) {
+      const createdTask = await repository.getTaskById(secondaryTask.taskId);
+      if (createdTask) {
+        await sendEmployeeTaskNotification(ticket, createdTask, secondaryTask.assignedEmployee);
+      }
+    }
 
     await repository.updateTicketInvestigation(
       ticket.id,

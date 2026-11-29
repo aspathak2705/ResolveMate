@@ -43,7 +43,7 @@ export async function POST(req: NextRequest) {
 
     // 1. Create canonical ticket via authoritative repository
     const { ticket, isExisting } = await repository.createTicket({
-      customerId: session?.id || "usr_customer_01",
+      customerId: session?.id,
       customerName: input.customerName,
       customerEmail: input.customerEmail,
       orderNumber: input.orderNumber,
@@ -57,7 +57,8 @@ export async function POST(req: NextRequest) {
     });
 
     const appBaseUrl =
-      process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+      process.env.NEXT_PUBLIC_APP_URL?.trim() ||
+      (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:3000");
     const trackingUrl = `${appBaseUrl}/portal/${ticket.ticketNumber}`;
 
     // 2. If newly created, attempt outbound confirmation email via Resend

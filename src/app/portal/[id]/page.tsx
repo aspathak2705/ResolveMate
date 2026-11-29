@@ -79,25 +79,38 @@ export default function TicketTrackingPage() {
   const [data, setData] = React.useState<TicketDetailData | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
+  const [needsEmailVerify, setNeedsEmailVerify] = React.useState(false);
+  const [verifyEmail, setVerifyEmail] = React.useState("");
+
+  const loadTicket = React.useCallback(async (emailOverride?: string) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const qs = emailOverride ? `?email=${encodeURIComponent(emailOverride.trim())}` : "";
+      const res = await fetch(`/api/tickets/${ticketId}${qs}`);
+      const result = await res.json();
+      if (res.status === 401) {
+        setNeedsEmailVerify(true);
+        setError(result.message || "Enter your email address to verify ticket ownership.");
+        return;
+      }
+      if (!res.ok || !result.ticket) {
+        setNeedsEmailVerify(false);
+        setError(result.error || "Ticket not found or access restricted.");
+        return;
+      }
+      setNeedsEmailVerify(false);
+      setData(result);
+    } catch (err: any) {
+      setError(err.message || "Failed to load ticket");
+    } finally {
+      setLoading(false);
+    }
+  }, [ticketId]);
 
   React.useEffect(() => {
-    async function loadTicket() {
-      try {
-        const res = await fetch(`/api/tickets/${ticketId}`);
-        const result = await res.json();
-        if (!res.ok || !result.ticket) {
-          setError(result.error || "Ticket not found or access restricted.");
-          return;
-        }
-        setData(result);
-      } catch (err: any) {
-        setError(err.message || "Failed to load ticket");
-      } finally {
-        setLoading(false);
-      }
-    }
     loadTicket();
-  }, [ticketId]);
+  }, [loadTicket]);
 
   if (loading) {
     return (
@@ -123,9 +136,30 @@ export default function TicketTrackingPage() {
           <div className="rm-card p-10 space-y-4">
             <AlertCircle className="h-12 w-12 text-amber-600 mx-auto" />
             <h2 className="font-display text-2xl font-bold uppercase text-brand-deep">
-              Ticket Access Restricted
+              {needsEmailVerify ? "Verify Ticket Ownership" : "Ticket Access Restricted"}
             </h2>
             <p className="text-xs text-brand-deep/70">{error}</p>
+            {needsEmailVerify && (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (verifyEmail.trim()) loadTicket(verifyEmail);
+                }}
+                className="flex flex-col sm:flex-row gap-2 pt-2"
+              >
+                <input
+                  type="email"
+                  required
+                  value={verifyEmail}
+                  onChange={(e) => setVerifyEmail(e.target.value)}
+                  placeholder="Enter customer email used on ticket"
+                  className="flex-1 h-9 rounded-lg border border-brand-cream-border bg-white px-3 text-xs"
+                />
+                <Button type="submit" size="sm" className="text-xs font-bold">
+                  Verify & View
+                </Button>
+              </form>
+            )}
             <div className="pt-2">
               <Link href="/portal">
                 <Button size="sm">Back to Customer Portal</Button>

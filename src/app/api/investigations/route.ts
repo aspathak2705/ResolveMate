@@ -32,14 +32,40 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    const tickets = await repository.getTickets(currentRole);
-    const tasks = await repository.getAllTasks();
-    const responses = await repository.getAllResponses();
+    const allTickets = await repository.getTickets(currentRole);
+    const allTasks = await repository.getAllTasks();
+    const allResponses = await repository.getAllResponses();
     const departments = await repository.getDepartments();
     const { employees } = await repository.getEmployees({ limit: 250 });
-    const actions = await repository.getAllActions();
-    const pendingApprovals = await repository.getPendingApprovals();
-    const auditLogs = await repository.getAuditHistory();
+    const allActions = await repository.getAllActions();
+
+    // Enforce employee-level workspace isolation (employees see only assigned tasks & related tickets)
+    const isEmployeeOnly = currentRole === "employee";
+    const empId = session.employeeId;
+
+    const tasks = isEmployeeOnly
+      ? empId
+        ? allTasks.filter((t) => t.assignedEmployeeId === empId)
+        : []
+      : allTasks;
+
+    const assignedTicketIds = new Set(tasks.map((t) => t.ticketId));
+    const tickets = isEmployeeOnly
+      ? allTickets.filter(
+          (t) => assignedTicketIds.has(t.id) || (empId && t.assignedEmployeeId === empId)
+        )
+      : allTickets;
+
+    const visibleTicketIds = new Set(tickets.map((t) => t.id));
+    const responses = isEmployeeOnly
+      ? allResponses.filter((r) => visibleTicketIds.has(r.ticketId))
+      : allResponses;
+    const actions = isEmployeeOnly
+      ? allActions.filter((a) => visibleTicketIds.has(a.ticketId))
+      : allActions;
+
+    const pendingApprovals = isEmployeeOnly ? [] : await repository.getPendingApprovals();
+    const auditLogs = isEmployeeOnly ? [] : await repository.getAuditHistory();
 
     return NextResponse.json({
       success: true,

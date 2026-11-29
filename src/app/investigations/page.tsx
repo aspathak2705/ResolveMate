@@ -341,28 +341,32 @@ export default function InvestigationWorkspacePage() {
                 <Compass className="h-4 w-4" /> Investigation & Remediation Deck
               </Button>
 
-              <Button
-                variant={activeTab === "supervisor" ? "default" : "outline"}
-                size="sm"
-                onClick={() => setActiveTab("supervisor")}
-                className="gap-2 text-xs font-bold uppercase tracking-wider relative"
-              >
-                <ShieldCheck className="h-4 w-4" /> Supervisor Control Center
-                {data.pendingApprovals.length > 0 && (
-                  <span className="ml-1 px-1.5 py-0.2 rounded-full text-[10px] bg-red-600 text-white font-bold">
-                    {data.pendingApprovals.length}
-                  </span>
-                )}
-              </Button>
+              {(data.role === "supervisor" || data.role === "administrator") && (
+                <>
+                  <Button
+                    variant={activeTab === "supervisor" ? "default" : "outline"}
+                    size="sm"
+                    onClick={() => setActiveTab("supervisor")}
+                    className="gap-2 text-xs font-bold uppercase tracking-wider relative"
+                  >
+                    <ShieldCheck className="h-4 w-4" /> Supervisor Control Center
+                    {data.pendingApprovals.length > 0 && (
+                      <span className="ml-1 px-1.5 py-0.2 rounded-full text-[10px] bg-red-600 text-white font-bold">
+                        {data.pendingApprovals.length}
+                      </span>
+                    )}
+                  </Button>
 
-              <Button
-                variant={activeTab === "audit" ? "default" : "outline"}
-                size="sm"
-                onClick={() => setActiveTab("audit")}
-                className="gap-2 text-xs font-bold uppercase tracking-wider"
-              >
-                <History className="h-4 w-4" /> Immutable Audit Trail
-              </Button>
+                  <Button
+                    variant={activeTab === "audit" ? "default" : "outline"}
+                    size="sm"
+                    onClick={() => setActiveTab("audit")}
+                    className="gap-2 text-xs font-bold uppercase tracking-wider"
+                  >
+                    <History className="h-4 w-4" /> Immutable Audit Trail
+                  </Button>
+                </>
+              )}
             </div>
 
             {/* TAB 1: INVESTIGATION & REMEDIATION DECK */}
@@ -479,7 +483,11 @@ export default function InvestigationWorkspacePage() {
                           </div>
 
                           <div className="flex items-center gap-2">
-                            {selectedTicket.status !== "resolved" ? (
+                            {selectedTicket.status === "resolved" ? (
+                              <Badge variant="success" className="text-xs font-bold py-1 px-3">
+                                ✓ Fully Resolved
+                              </Badge>
+                            ) : (data.role === "supervisor" || data.role === "administrator") ? (
                               <Button
                                 onClick={() => setResolveModalOpen(true)}
                                 size="sm"
@@ -488,11 +496,7 @@ export default function InvestigationWorkspacePage() {
                               >
                                 <CheckCircle2 className="h-4 w-4" /> Resolve Complaint
                               </Button>
-                            ) : (
-                              <Badge variant="success" className="text-xs font-bold py-1 px-3">
-                                ✓ Fully Resolved
-                              </Badge>
-                            )}
+                            ) : null}
                           </div>
                         </div>
 
