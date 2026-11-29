@@ -45,7 +45,7 @@ export default function LoginPage() {
       const data = await res.json();
 
       if (!res.ok) {
-        setError(data.error || "Invalid email or password.");
+        setError(data.error || data.message || "Invalid email or password.");
         return;
       }
 

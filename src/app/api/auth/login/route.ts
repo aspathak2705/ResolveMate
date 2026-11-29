@@ -57,9 +57,16 @@ export async function POST(req: NextRequest) {
       redirectTo,
     });
   } catch (error: any) {
+    const status = error?.statusCode === 503 ? 503 : 500;
     return NextResponse.json(
-      { error: "Login failed", message: error.message },
-      { status: 500 }
+      {
+        error:
+          status === 503
+            ? "Database temporarily unavailable. Check network/DNS access to Neon PostgreSQL."
+            : "Login failed",
+        message: error.message,
+      },
+      { status }
     );
   }
 }

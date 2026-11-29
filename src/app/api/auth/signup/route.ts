@@ -65,17 +65,24 @@ export async function POST(req: NextRequest) {
       redirectTo: "/portal",
     });
   } catch (error: any) {
-    if (error.message?.includes("already registered")) {
+    if (error.message?.includes("already exists") || error.message?.includes("already registered")) {
       return NextResponse.json(
         { error: "An account with this email address already exists. Please sign in instead." },
         { status: 409 }
       );
     }
 
-    console.error("Signup error:", error);
+    const status = error?.statusCode === 503 ? 503 : 500;
+    console.error("Signup error:", error.message);
     return NextResponse.json(
-      { error: "Registration failed", message: error.message || "Internal server error" },
-      { status: 500 }
+      {
+        error:
+          status === 503
+            ? "Database temporarily unavailable. Check network/DNS access to Neon PostgreSQL."
+            : "Registration failed",
+        message: error.message || "Internal server error",
+      },
+      { status }
     );
   }
 }
